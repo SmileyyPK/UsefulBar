@@ -210,3 +210,7 @@ aplikację na macOS (Apple Silicon i Intel) i Windows i doda pliki do Releases.
 - `emoji serce`: wyszukiwarka emoji
 - `kolor #4c6ef5`: podgląd i konwersja HEX ↔ RGB
 - `qr tekst`: generowanie kodu QR
+
+## Licencja
+
+MIT – możesz używać, zmieniać i rozpowszechniać ten kod, jeśli zostawisz informację o autorze. Pełna treść jest w pliku [LICENSE](LICENSE).
