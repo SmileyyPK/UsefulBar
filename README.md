@@ -48,7 +48,20 @@ Każde polecenie to osobna **wtyczka**, więc możesz dopisywać nowe bez końca
 | `Ctrl+1…9` / `⌘1…9` | szybki wybór wyniku |
 | `Esc` | wyczyść pole, przy drugim wciśnięciu schowaj pasek |
 
-## Instalacja i uruchomienie
+## 📥 Pobierz
+
+Gotowe wersje (bez instalowania Pythona) są w [Releases](https://github.com/SmileyyPK/UsefulBar/releases/latest) i na stronie [smileyypk.github.io](https://smileyypk.github.io):
+
+| System | Plik |
+|---|---|
+| macOS – Apple Silicon (M1 i nowsze) | [UsefulBar-macOS-AppleSilicon.zip](https://github.com/SmileyyPK/UsefulBar/releases/latest/download/UsefulBar-macOS-AppleSilicon.zip) |
+| macOS – Intel | [UsefulBar-macOS-Intel.zip](https://github.com/SmileyyPK/UsefulBar/releases/latest/download/UsefulBar-macOS-Intel.zip) |
+| Windows 10/11 | [UsefulBar-Windows.exe](https://github.com/SmileyyPK/UsefulBar/releases/latest/download/UsefulBar-Windows.exe) |
+
+Aplikacje nie są podpisane płatnym certyfikatem, więc przy pierwszym uruchomieniu system zapyta o zgodę:
+na macOS wybierz **Ustawienia systemowe → Prywatność i ochrona → Otwórz mimo to**, a na Windows **Więcej informacji → Uruchom mimo to**.
+
+## Instalacja i uruchomienie ze źródeł
 
 Wymagany jest **Python 3.9+**.
 
@@ -62,7 +75,7 @@ Gotowa aplikacja `.exe` bez Pythona:
 
 ```bat
 scripts\build_windows.bat
-:: wynik: dist\UsefulBar\UsefulBar.exe
+:: wynik: dist\upload\UsefulBar-Windows.exe
 ```
 
 Na Windows skrót obsługuje biblioteka `keyboard`, która „połyka” Alt+Spacja, więc nie otwiera się menu okna.
@@ -78,7 +91,7 @@ Gotowa aplikacja `.app`:
 
 ```bash
 ./scripts/build_macos.sh
-# wynik: dist/UsefulBar.app (przeciągnij do Aplikacji)
+# wynik: dist/upload/UsefulBar-macOS-AppleSilicon.zip (w środku UsefulBar.app)
 ```
 
 Na macOS skrót jest rejestrowany przez natywne API (Carbon `RegisterEventHotKey`), więc **nie trzeba** nadawać uprawnień „Monitorowanie wprowadzania” ani „Dostępność”.
@@ -174,7 +187,8 @@ usefulbar/
   plugins/           wbudowane wtyczki (każdy plik ładuje się automatycznie)
 tests/               testy (pytest), bez internetu i bez GUI
 scripts/             uruchamianie i budowanie dla Windows / macOS
-UsefulBar.spec       konfiguracja PyInstallera (.exe / .app)
+packaging/           budowanie wersji do pobrania (PyInstaller, ikona)
+.github/workflows/   automatyczne buildy macOS + Windows i publikacja w Releases
 ```
 
 Testy:
@@ -182,7 +196,11 @@ Testy:
 ```bash
 pip install -r requirements-dev.txt
 python -m pytest
+python -m usefulbar --selftest   # szybki test wtyczek bez okna
 ```
+
+Nowa wersja do pobrania: `git tag v1.0.1 && git push --tags`, a GitHub Actions zbuduje
+aplikację na macOS (Apple Silicon i Intel) i Windows i doda pliki do Releases.
 
 ## Pomysły na kolejne wtyczki
 

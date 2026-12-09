@@ -595,6 +595,9 @@ def _already_running() -> bool:
 
 def main(argv: Optional[List[str]] = None) -> int:
     argv = list(sys.argv if argv is None else argv)
+    if "--selftest" in argv:
+        from .selftest import selftest
+        return selftest()
     QGuiApplication.setHighDpiScaleFactorRoundingPolicy(
         Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     qapp = QApplication(argv)

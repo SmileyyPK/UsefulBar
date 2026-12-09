@@ -1,15 +1,11 @@
 #!/usr/bin/env bash
-# Buduje dist/UsefulBar.app (macOS). Uruchom z katalogu głównego repozytorium.
+# Buduje dist/upload/UsefulBar-macOS-*.zip (aplikacja .app). Uruchom z dowolnego miejsca.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 python3 -m venv .venv
+chflags -R nohidden .venv 2>/dev/null || true
 .venv/bin/pip install -q --upgrade pip
 .venv/bin/pip install -q -r requirements-dev.txt
 .venv/bin/python -m pytest -q
-.venv/bin/pyinstaller --noconfirm --clean UsefulBar.spec
-# Podpis lokalny (ad-hoc). Atrybuty xattr (np. z folderu Biurko w iCloud) psują codesign.
-xattr -cr dist/UsefulBar.app
-codesign --force --deep -s - dist/UsefulBar.app
-echo
-echo "Gotowe: dist/UsefulBar.app"
-echo "Przeciągnij ją do folderu Aplikacje i uruchom. Skrót: Option (⌥) + Spacja"
+.venv/bin/python packaging/build.py
+echo "Rozpakuj zip i przeciągnij UsefulBar.app do folderu Aplikacje. Skrót: Option (⌥) + Spacja"
