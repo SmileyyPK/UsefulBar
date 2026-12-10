@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Pasek szybkich akcji jak Spotlight albo Raycast, na Windows i macOS.</b><br>
-  Jeden skrót, wpisujesz polecenie i Enter: kalkulator, kursy walut, pogoda, minutniki, notatki, hasła i 14 wtyczek, a własne dopiszesz w Pythonie.
+  Jeden skrót, wpisujesz polecenie i Enter: kalkulator, kursy walut, pogoda, tłumacz, strefy czasowe, minutniki, notatki i 16 wtyczek, a własne dopiszesz w Pythonie.
 </p>
 
 <p align="center">
@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white" alt="Windows 10 i 11">
   <img src="https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white" alt="Python">
   <img src="https://img.shields.io/badge/Qt-PySide6-41CD52?logo=qt&logoColor=white" alt="PySide6">
-  <img src="https://img.shields.io/badge/wtyczki-14-ff2a3d" alt="14 wtyczek">
+  <img src="https://img.shields.io/badge/wtyczki-16-ff2a3d" alt="16 wtyczek">
   <a href="https://github.com/SmileyyPK/UsefulBar/actions/workflows/tests.yml"><img src="https://github.com/SmileyyPK/UsefulBar/actions/workflows/tests.yml/badge.svg" alt="Testy"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencja-MIT-blue" alt="Licencja MIT"></a>
 </p>
@@ -33,6 +33,8 @@
 | `calc 15% z 240` | **36** (działa też bez `calc`) |
 | `kurs eur` | 1 EUR = 4,45 PLN (kurs średni NBP) |
 | `pogoda Kraków` | pogoda teraz i prognoza na 3 dni |
+| `tl hello` | **Cześć** (tłumaczenie, Enter kopiuje) |
+| `15:00 nowy jork na pl` | 15:00 Nowy Jork = 21:00 Polska |
 | `timer 10m herbata` | minutnik z powiadomieniem |
 | `yt lofi` | wyszukiwanie na YouTube w przeglądarce |
 
@@ -63,6 +65,8 @@ i pozycją **Pobierz nową wersję** w menu zasobnika.
 | 🧮 Kalkulator | `calc 15% z 240`, `calc 240 + 23%`, `calc 30 z 120`, `2*(3+4)^2` | działania, procenty, VAT, `sqrt`, `silnia`, `sin`… Działa też **bez słowa kluczowego** |
 | 💱 Kursy walut | `kurs eur`, `kurs 100 usd`, `kurs 50 eur na gbp` | kursy średnie NBP i przeliczanie walut |
 | 🌤️ Pogoda | `pogoda`, `pogoda Gdańsk` | pogoda teraz i na 3 dni (Open-Meteo, bez klucza API) |
+| 🌍 Tłumacz | `tl hello`, `tl dzień dobry`, `tl de: good morning` | tłumaczenie w pasku przez MyMemory (ta sama usługa co w aplikacji [Tłumacz](https://github.com/SmileyyPK/tlumacz)): obcy język → polski, polski → angielski, `xx:` wybiera język docelowy. Enter kopiuje wynik |
+| 🕒 Strefy czasowe | `czas tokio`, `czas`, `15:00 nowy jork na pl`, `3pm londyn`, `czas 9:30 pl na tokio` | godzina w ~45 miastach i krajach, różnica względem Ciebie, przeliczanie godziny między strefami (działa też **bez słowa kluczowego**, offline) |
 | ⏱️ Minutnik | `timer 10m`, `timer 1h 30m pranie`, `timer 15:45 wyjście`, `timer` | minutniki, przypomnienia o godzinie, lista i anulowanie |
 | 🍅 Pomodoro | `pomodoro`, `pomodoro 50 10` | blok pracy, potem automatycznie przerwa |
 | 🔎 Wyszukiwarki | `yt`, `g`, `wiki`, `mapa`, `gh`, `so`, `tlumacz`, `sjp`, `pypi` | otwiera wyszukiwanie w przeglądarce |
@@ -177,8 +181,9 @@ class HelloPlugin(Plugin):
 
 ## Prywatność i bezpieczeństwo
 
-- 🌐 **Do internetu** trafiają tylko zapytania do **NBP** (kursy) i **Open-Meteo** (pogoda: sama nazwa miasta).
-  Wyszukiwarki otwierają się w Twojej przeglądarce. Pozostałe 12 wtyczek działa offline.
+- 🌐 **Do internetu** trafiają tylko zapytania do **NBP** (kursy), **Open-Meteo** (pogoda: sama nazwa miasta)
+  i **MyMemory** (tłumacz: tylko tekst wpisany po `tl`, do 500 znaków). Wyszukiwarki otwierają się w Twojej
+  przeglądarce. Pozostałe 13 wtyczek działa offline.
 - 🔔 **Sprawdzanie aktualizacji:** przy starcie i raz na dobę jedno zapytanie do `api.github.com` o najnowsze
   wydanie, bez żadnych Twoich danych. Ręcznie: menu zasobnika → **Sprawdź aktualizacje**. Automatyczne
   sprawdzanie wyłączysz zmienną środowiskową `SMILEYY_NO_UPDATE_CHECK=1`.
@@ -203,8 +208,12 @@ class HelloPlugin(Plugin):
 - macOS: sprawdź **Ustawienia systemowe → Ogólne → Rzeczy otwierane podczas logowania** („Pozwól w tle”).
 - Windows: opcja działa tylko w wersji `.exe`. Sprawdź też **Menedżer zadań → Aplikacje autostartu**.
 
-**Pogoda albo kursy się nie ładują**
-- Te dwie wtyczki potrzebują internetu. Wyniki są pamiętane przez chwilę, więc po powrocie sieci spróbuj ponownie.
+**Pogoda, kursy albo tłumacz się nie ładują**
+- Te trzy wtyczki potrzebują internetu. Wyniki są pamiętane przez chwilę, więc po powrocie sieci spróbuj ponownie.
+- Tłumacz: komunikat o limicie oznacza wyczerpanie darmowych ~5000 znaków dziennie w MyMemory. Następnego dnia działa znowu.
+
+**`czas` nie zna mojego miasta**
+- Wpisz stolicę lub kraj (`czas japonia`) albo pełną nazwę strefy IANA, np. `czas America/Phoenix`.
 
 ## Budowanie ze źródeł
 
@@ -231,7 +240,7 @@ python -m usefulbar --selftest   # szybki test wtyczek bez okna
 ```
 
 Testy działają bez internetu i bez okna: sprawdzają kalkulator (procenty, dzielenie przez zero, bezpieczeństwo
-bez `eval`), kursy walut (na podstawionym API), minutniki, jednostki, daty, hasła, notatki, dopasowanie
+bez `eval`), kursy walut i tłumacz (na podstawionym API), strefy czasowe, minutniki, jednostki, daty, hasła, notatki, dopasowanie
 aplikacji, skróty, kierowanie zapytań do wtyczek i ładowanie własnych wtyczek.
 
 ## Jak to działa (architektura)
@@ -254,7 +263,7 @@ usefulbar/
 
 **Wtyczki.** `plugin_manager.py` ładuje każdy plik z `plugins/` i z folderu własnych wtyczek. Zapytanie trafia do
 wtyczki po słowie kluczowym (`kurs`, `pogoda`…), a gdy żadna nie pasuje, do wtyczek z `fallback = True`
-(np. kalkulator).
+(np. kalkulator, jednostki, strefy czasowe przy `15:00 nowy jork na pl`).
 
 **Aktualizacje.** `updates.py` w osobnym wątku pobiera `releases/latest` z API GitHuba i porównuje numer wersji
 z tagiem, z którego zbudowano aplikację. Wynik wraca do wątku Qt sygnałem `update_checked`.
@@ -264,7 +273,12 @@ z tagiem, z którego zbudowano aplikację. Wynik wraca do wątku Qt sygnałem `u
 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Bez uprawnień administratora. Przy każdym starcie
 UsefulBar sprawdza, czy zapisana ścieżka wciąż jest aktualna.
 
-**Wolne wtyczki** (`slow = True`) działają w osobnym wątku, więc pasek nie zamarza, gdy czeka na NBP albo pogodę.
+**Wolne wtyczki** (`slow = True`) działają w osobnym wątku, więc pasek nie zamarza, gdy czeka na NBP, pogodę albo tłumaczenie.
+Zapytania są wysyłane dopiero po krótkiej przerwie w pisaniu i trzymane w pamięci podręcznej, więc tłumacz
+nie zużywa dziennego limitu MyMemory przy każdym klawiszu.
+
+**Strefy czasowe** korzystają z bazy IANA (`zoneinfo`); na Windowsie dostarcza ją pakiet `tzdata`,
+dołączany do `.exe`.
 
 ## Wydawanie nowej wersji
 
