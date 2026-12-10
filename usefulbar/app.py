@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (QApplication, QFrame, QGraphicsDropShadowEffect,
                                QStyledItemDelegate, QStyleOptionViewItem, QSystemTrayIcon,
                                QVBoxLayout, QWidget)
 
-from . import APP_NAME, REPO, __version__, platform_utils, updates
+from . import APP_NAME, REPO, __version__, autostart, platform_utils, updates
 from .config import Config
 from .context import AppContext
 from .hotkey import create_hotkey
@@ -772,6 +772,7 @@ class UsefulBarApp(QObject):
             ("Pomoc (lista poleceń)", lambda: (self.window.show_bar(), self.window.set_query("?"))),
             ("Ustawienia…", lambda: self.context.open_path(str(self.config.path))),
             ("Folder wtyczek…", lambda: self.context.open_path(str(self.config.data_dir / "plugins"))),
+            ("login", self._toggle_login),
             (None, None),
             ("update", self._on_update_action),
             ("Zamknij UsefulBar", self.quit),
@@ -785,9 +786,22 @@ class UsefulBarApp(QObject):
             menu.addAction(act)
             if label == "update":
                 self.update_action = act
+            if label == "login":
+                act.setText("Uruchamiaj przy logowaniu")
+                act.setCheckable(True)
+                act.setChecked(autostart.is_enabled())
+                act.setEnabled(autostart.available())  # Windows: tylko wersja .exe
+                self.login_action = act
         self._refresh_update_action()
         self._menu = menu  # referencja, żeby menu nie zniknęło
         self.tray.setContextMenu(menu)
+
+    def _toggle_login(self) -> None:
+        try:
+            autostart.set_enabled(self.login_action.isChecked())
+        except OSError as exc:
+            self.notify("UsefulBar", f"Nie udało się zmienić startu przy logowaniu: {exc.strerror or exc}")
+        self.login_action.setChecked(autostart.is_enabled())
 
     def _on_tray_activated(self, reason) -> None:
         if reason == QSystemTrayIcon.Trigger and not platform_utils.IS_MAC:
@@ -930,6 +944,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("Nie udało się wczytać czcionek – używam systemowych.", file=sys.stderr)
     qapp.setFont(font(13))
     platform_utils.prepare_background_app()
+    autostart.refresh()  # aplikację przeniesiono? poprawiamy ścieżkę w autostarcie
     app = UsefulBarApp(qapp, Config())
 
     server = QLocalServer()
