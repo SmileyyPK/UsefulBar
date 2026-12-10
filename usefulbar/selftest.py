@@ -36,6 +36,7 @@ def selftest() -> int:
         "co najmniej 12 wtyczek": len(manager.plugins) >= 12,
         "kalkulator": manager.search("calc 15% z 240", slow=False)[0].title == "36",
         "jednostki": manager.search("5 km na m", slow=False)[0].title == "5 km = 5000 m",
+        "strefy czasowe": manager.search("15:00 nowy jork na pl", slow=False)[0].title.startswith("15:00 Nowy Jork"),
         "skrót": parse_hotkey("alt+space") == (["alt"], "space"),
         "czcionki interfejsu": len(list(FONTS_DIR.glob("*.ttf"))) >= 6,
         "certyfikaty do aktualizacji": Path(certifi.where()).is_file(),

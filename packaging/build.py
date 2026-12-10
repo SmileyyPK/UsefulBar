@@ -29,6 +29,7 @@ MENU_BAR_APP = True      # macOS: bez ikony w Docku, tylko w pasku menu
 # Czcionki interfejsu (Space Grotesk, JetBrains Mono + licencje OFL) – w .app/.exe obok modułu.
 FONTS = Path(__file__).resolve().parent.parent / "usefulbar" / "assets" / "fonts"
 EXTRA_ARGS = ['--collect-submodules', 'usefulbar.plugins', '--exclude-module', 'tkinter',
+              '--collect-data', 'tzdata',
               '--add-data', f'{FONTS}{os.pathsep}usefulbar/assets/fonts']
 MAC_ARGS = []
 WIN_ARGS = []

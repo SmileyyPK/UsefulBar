@@ -14,7 +14,7 @@ from usefulbar.context import AppContext
 from usefulbar.hotkey import parse_hotkey
 from usefulbar.plugin_base import Query
 from usefulbar.plugin_manager import PluginManager
-from usefulbar.plugins import calc, currency, dates, timer, units
+from usefulbar.plugins import calc, currency, dates, timer, units, worldtime
 from usefulbar.plugins.apps import fuzzy_score
 from usefulbar.plugins.notes import NotesPlugin
 from usefulbar.plugins.password import PasswordPlugin
@@ -214,3 +214,40 @@ def test_user_plugin_is_loaded(tmp_path):
     m = PluginManager(ctx)
     m.load_all()
     assert m.search("hej Ola", slow=False)[0].title == "Cześć Ola"
+
+
+# --- strefy czasowe ---------------------------------------------------------
+def _fixed_now(iso):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    return lambda: datetime.fromisoformat(iso).replace(tzinfo=ZoneInfo("Europe/Warsaw"))
+
+
+def test_worldtime_parse():
+    assert worldtime.parse_conversion("15:00 nowy jork na pl") == (
+        15, 0, ("Nowy Jork", "America/New_York"), ("Polska", "Europe/Warsaw"))
+    assert worldtime.parse_conversion("3pm londyn")[:3] == (15, 0, ("Londyn", "Europe/London"))
+    assert worldtime.parse_conversion("9.30 pl -> tokio")[3] == ("Tokio", "Asia/Tokyo")
+    assert worldtime.parse_conversion("15 km na m") is None
+    assert worldtime.parse_conversion("25:00 tokio") is None
+    assert worldtime.parse_conversion("23:59 spać") is None
+
+
+def test_worldtime_conversion(ctx):
+    plugin = worldtime.WorldTimePlugin(ctx)
+    plugin.now = _fixed_now("2026-12-10T12:00:00")
+    res = plugin.handle_fallback(Query.parse("15:00 nowy jork na pl"))
+    assert res[0].title == "15:00 Nowy Jork = 21:00 Polska" and res[0].copy_text == "21:00"
+    res = plugin.handle(Query.parse("czas 20:00 pl na tokio"))
+    assert res[0].title == "20:00 Polska = 04:00 Tokio (następnego dnia)"
+    res = plugin.handle(Query.parse("czas tokio"))
+    assert res[0].title == "Tokio: 20:00 (czwartek)"
+    assert res[0].subtitle.startswith("+8 h względem Ciebie")
+    assert len(plugin.handle(Query.parse("czas"))) == len(worldtime.OVERVIEW)
+    assert plugin.handle(Query.parse("czas atlantyda"))[0].icon == "⚠️"
+
+
+def test_worldtime_routed_without_keyword(manager):
+    res = manager.search("15:00 nowy jork na pl", slow=False)
+    assert res[0].title.startswith("15:00 Nowy Jork = ")
+
