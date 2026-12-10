@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import sys
 import tempfile
+from pathlib import Path
 
 
 def selftest() -> int:
@@ -16,7 +17,10 @@ def selftest() -> int:
     from .plugin_manager import PluginManager
     from .theme import FONTS_DIR
 
+    import certifi
     import PySide6.QtNetwork  # noqa: F401
+
+    from . import updates  # noqa: F401
     import PySide6.QtWidgets  # noqa: F401
 
     if sys.platform == "win32":
@@ -34,6 +38,7 @@ def selftest() -> int:
         "jednostki": manager.search("5 km na m", slow=False)[0].title == "5 km = 5000 m",
         "skrót": parse_hotkey("alt+space") == (["alt"], "space"),
         "czcionki interfejsu": len(list(FONTS_DIR.glob("*.ttf"))) >= 6,
+        "certyfikaty do aktualizacji": Path(certifi.where()).is_file(),
     }
     for name, ok in checks.items():
         print(("OK   " if ok else "BŁĄD ") + name)
