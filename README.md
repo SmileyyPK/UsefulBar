@@ -1,17 +1,59 @@
-# ⚡ UsefulBar
+<p align="center">
+  <img src="assets/icon.svg" width="128" height="128" alt="Ikona UsefulBar">
+</p>
 
-Własny pasek szybkich akcji, podobny do Spotlight albo Raycast, dla **Windows** i **macOS**.
-Wciskasz **Alt+Spacja** (na Macu **⌥ Option+Spacja**), wpisujesz polecenie i wciskasz Enter.
+<h1 align="center">UsefulBar</h1>
 
-```
-calc 15% z 240        → 36
-kurs eur              → 1 EUR = 4,45 PLN (kurs średni NBP)
-pogoda Kraków         → aktualna pogoda + prognoza na 3 dni
-timer 10m herbata     → minutnik z powiadomieniem
-yt lofi               → wyszukiwanie na YouTube
-```
+<p align="center">
+  <b>Pasek szybkich akcji jak Spotlight albo Raycast, na Windows i macOS.</b><br>
+  Jeden skrót, wpisujesz polecenie i Enter: kalkulator, kursy walut, pogoda, minutniki, notatki, hasła i 14 wtyczek, a własne dopiszesz w Pythonie.
+</p>
 
-Każde polecenie to osobna **wtyczka**, więc możesz dopisywać nowe bez końca.
+<p align="center">
+  <a href="https://github.com/SmileyyPK/UsefulBar/releases/latest"><img src="https://img.shields.io/github/v/release/SmileyyPK/UsefulBar?label=wydanie&color=ff2a3d" alt="Najnowsze wydanie"></a>
+  <img src="https://img.shields.io/badge/macOS-Apple%20Silicon%20%2B%20Intel-111?logo=apple" alt="macOS">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white" alt="Windows 10 i 11">
+  <img src="https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/Qt-PySide6-41CD52?logo=qt&logoColor=white" alt="PySide6">
+  <img src="https://img.shields.io/badge/wtyczki-14-ff2a3d" alt="14 wtyczek">
+  <a href="https://github.com/SmileyyPK/UsefulBar/actions/workflows/tests.yml"><img src="https://github.com/SmileyyPK/UsefulBar/actions/workflows/tests.yml/badge.svg" alt="Testy"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licencja-MIT-blue" alt="Licencja MIT"></a>
+</p>
+
+<p align="center">
+  <a href="https://smileyypk.github.io/"><b>smileyypk.github.io</b></a> · wszystkie moje aplikacje w jednym miejscu · <a href="https://smileyypk.github.io/#demo">wypróbuj w przeglądarce</a>
+</p>
+
+---
+
+## W skrócie
+
+| Wpisujesz | Dostajesz |
+|---|---|
+| `calc 15% z 240` | **36** (działa też bez `calc`) |
+| `kurs eur` | 1 EUR = 4,45 PLN (kurs średni NBP) |
+| `pogoda Kraków` | pogoda teraz i prognoza na 3 dni |
+| `timer 10m herbata` | minutnik z powiadomieniem |
+| `yt lofi` | wyszukiwanie na YouTube w przeglądarce |
+
+Pasek wywołujesz **Alt+Spacja** na Windowsie albo **⌥ Option+Spacja** na Macu. Każde polecenie to osobna
+**wtyczka**, więc możesz dopisywać nowe bez końca.
+
+## Spis treści
+
+- [Polecenia](#polecenia)
+- [Pobierz](#-pobierz)
+- [Pierwsze uruchomienie](#pierwsze-uruchomienie)
+- [Obsługa klawiaturą](#obsługa-klawiaturą)
+- [Ustawienia](#ustawienia)
+- [Własne wtyczki](#własne-wtyczki)
+- [Prywatność i bezpieczeństwo](#prywatność-i-bezpieczeństwo)
+- [Rozwiązywanie problemów](#rozwiązywanie-problemów)
+- [Budowanie ze źródeł](#budowanie-ze-źródeł)
+- [Jak to działa (architektura)](#jak-to-działa-architektura)
+- [Wydawanie nowej wersji](#wydawanie-nowej-wersji)
+- [Odinstalowanie](#odinstalowanie)
+- [Licencja](#licencja)
 
 ## Polecenia
 
@@ -23,11 +65,6 @@ Każde polecenie to osobna **wtyczka**, więc możesz dopisywać nowe bez końca
 | ⏱️ Minutnik | `timer 10m`, `timer 1h 30m pranie`, `timer 15:45 wyjście`, `timer` | minutniki, przypomnienia o godzinie, lista i anulowanie |
 | 🍅 Pomodoro | `pomodoro`, `pomodoro 50 10` | blok pracy, potem automatycznie przerwa |
 | 🔎 Wyszukiwarki | `yt`, `g`, `wiki`, `mapa`, `gh`, `so`, `tlumacz`, `sjp`, `pypi` | otwiera wyszukiwanie w przeglądarce |
-
-### Funkcje dodatkowe
-
-| Wtyczka | Przykłady | Co robi |
-|---|---|---|
 | 📏 Jednostki | `5 km na mile`, `100 f na c`, `2 szklanki na ml`, `1 gib na mb` | długość, masa, temperatura, objętość, dane, czas, prędkość, powierzchnia |
 | 🚀 Aplikacje | `spotify`, `app chrome` | uruchamia zainstalowane programy (dopasowanie rozmyte, np. `vsc` → Visual Studio Code) |
 | 📋 Historia schowka | `schowek`, `schowek szukaj link`, `schowek wyczyść` | ostatnie 25 skopiowanych tekstów, **trzymane tylko w pamięci** |
@@ -38,76 +75,41 @@ Każde polecenie to osobna **wtyczka**, więc możesz dopisywać nowe bez końca
 | ⚙️ System | `ip`, `zablokuj`, `ustawienia`, `wtyczki`, `info`, `wyjdz` | narzędzia systemowe |
 | ❓ Pomoc | `?`, `pomoc pogoda` | lista wszystkich wtyczek |
 
-### Obsługa klawiaturą
-
-| Klawisz | Działanie |
-|---|---|
-| `↑` `↓` | wybór wyniku (`↑` przy pustym polu przywołuje poprzednie polecenia) |
-| `Enter` | uruchom lub skopiuj wynik |
-| `Tab` | uzupełnij polecenie (np. `pog` + Tab → `pogoda `) |
-| `Ctrl+1…9` / `⌘1…9` | szybki wybór wyniku |
-| `Esc` | wyczyść pole, przy drugim wciśnięciu schowaj pasek |
-
 ## 📥 Pobierz
 
-Gotowe wersje (bez instalowania Pythona) są w [Releases](https://github.com/SmileyyPK/UsefulBar/releases/latest) i na stronie [smileyypk.github.io](https://smileyypk.github.io):
+Gotowe wersje, bez instalowania Pythona, są w [Releases](https://github.com/SmileyyPK/UsefulBar/releases/latest)
+i na stronie [smileyypk.github.io](https://smileyypk.github.io):
 
 | System | Plik |
 |---|---|
 | macOS – Apple Silicon (M1 i nowsze) | [UsefulBar-macOS-AppleSilicon.zip](https://github.com/SmileyyPK/UsefulBar/releases/latest/download/UsefulBar-macOS-AppleSilicon.zip) |
 | macOS – Intel | [UsefulBar-macOS-Intel.zip](https://github.com/SmileyyPK/UsefulBar/releases/latest/download/UsefulBar-macOS-Intel.zip) |
-| Windows 10/11 | [UsefulBar-Windows.exe](https://github.com/SmileyyPK/UsefulBar/releases/latest/download/UsefulBar-Windows.exe) |
+| Windows 10 i 11 | [UsefulBar-Windows.exe](https://github.com/SmileyyPK/UsefulBar/releases/latest/download/UsefulBar-Windows.exe) |
 
-Aplikacje nie są podpisane płatnym certyfikatem, więc przy pierwszym uruchomieniu system zapyta o zgodę:
-na macOS wybierz **Ustawienia systemowe → Prywatność i ochrona → Otwórz mimo to**, a na Windows **Więcej informacji → Uruchom mimo to**.
+## Pierwsze uruchomienie
 
-## Instalacja i uruchomienie ze źródeł
+1. **Ostrzeżenie systemu.** Aplikacja nie jest podpisana płatnym certyfikatem, więc za pierwszym razem:
+   na macOS **Ustawienia systemowe → Prywatność i ochrona → Otwórz mimo to**, na Windowsie
+   **Więcej informacji → Uruchom mimo to**.
+2. **Gdzie jest aplikacja.** Na Macu nie ma ikony w Docku, tylko **U** na pasku menu. Na Windowsie ikona jest
+   w zasobniku obok zegara.
+3. **Wciśnij skrót** (Alt+Spacja / ⌥+Spacja) i wpisz `?`, żeby zobaczyć wszystkie wtyczki.
+4. **Start z systemem:** na Macu **Ustawienia systemowe → Ogólne → Rzeczy otwierane podczas logowania**, na
+   Windowsie `Win+R` → `shell:startup` i wrzuć tam skrót do `UsefulBar-Windows.exe`.
 
-Wymagany jest **Python 3.9+**.
+> Na Macu skrót działa przez natywne API (Carbon `RegisterEventHotKey`), więc **nie trzeba** nadawać uprawnień
+> „Monitorowanie wprowadzania” ani „Dostępność”.
 
-### Windows
+## Obsługa klawiaturą
 
-```bat
-scripts\run_windows.bat
-```
-
-Gotowa aplikacja `.exe` bez Pythona:
-
-```bat
-scripts\build_windows.bat
-:: wynik: dist\upload\UsefulBar-Windows.exe
-```
-
-Na Windows skrót obsługuje biblioteka `keyboard`, która „połyka” Alt+Spacja, więc nie otwiera się menu okna.
-Żeby UsefulBar uruchamiał się razem z systemem, wciśnij `Win+R`, wpisz `shell:startup` i wrzuć tam skrót do `UsefulBar.exe`.
-
-### macOS
-
-```bash
-./scripts/run_macos.sh
-```
-
-Gotowa aplikacja `.app`:
-
-```bash
-./scripts/build_macos.sh
-# wynik: dist/upload/UsefulBar-macOS-AppleSilicon.zip (w środku UsefulBar.app)
-```
-
-Na macOS skrót jest rejestrowany przez natywne API (Carbon `RegisterEventHotKey`), więc **nie trzeba** nadawać uprawnień „Monitorowanie wprowadzania” ani „Dostępność”.
-Aplikacja nie pokazuje się w Docku, tylko jako ikona **U** na pasku menu.
-Żeby uruchamiała się razem z systemem: *Ustawienia systemowe → Ogólne → Rzeczy otwierane podczas logowania*.
-
-> ⌥+Spacja w macOS normalnie wpisuje twardą spację. Jeśli wolisz inny skrót, zmień go w ustawieniach.
-
-### Ręcznie (oba systemy)
-
-```bash
-python -m venv .venv
-# Windows: .venv\Scripts\activate    macOS: source .venv/bin/activate
-pip install -r requirements.txt
-python run.py            # --show od razu pokazuje pasek
-```
+| Klawisz | Działanie |
+|---|---|
+| `Alt+Spacja` / `⌥+Spacja` | pokaż / schowaj pasek |
+| `↑` `↓` | wybór wyniku (`↑` przy pustym polu przywołuje poprzednie polecenia) |
+| `Enter` | uruchom albo skopiuj wynik |
+| `Tab` | uzupełnij polecenie (np. `pog` + Tab → `pogoda `) |
+| `Ctrl+1…9` / `⌘1…9` | szybki wybór wyniku |
+| `Esc` | wyczyść pole, przy drugim wciśnięciu schowaj pasek |
 
 ## Ustawienia
 
@@ -131,8 +133,16 @@ Wpisz `ustawienia` w pasku albo otwórz plik ręcznie:
 }
 ```
 
-`hotkey` może być np. `ctrl+space`, `ctrl+shift+k`, `cmd+shift+space` (macOS). `theme`: jest tylko
-ciemny, czarno-czerwony motyw (`dark`); stara wartość `light` jest ignorowana.
+| Klucz | Znaczenie |
+|---|---|
+| `hotkey` | skrót, np. `ctrl+space`, `ctrl+shift+k`, `cmd+shift+space` (macOS) |
+| `default_city` | miasto dla samego `pogoda` |
+| `base_currency` | waluta, na którą przelicza `kurs` |
+| `max_results` | ile wyników pokazać |
+| `theme` | tylko `dark` (czarno-czerwony motyw), stara wartość `light` jest ignorowana |
+| `clipboard_history_size` | ile tekstów pamięta historia schowka |
+| `search_engines` | własne wyszukiwarki: słowo → adres z `{q}` |
+
 Po zmianie uruchom aplikację ponownie.
 
 ## Własne wtyczki
@@ -140,8 +150,6 @@ Po zmianie uruchom aplikację ponownie.
 1. Wpisz w pasku `wtyczki`, a otworzy się folder na własne wtyczki.
 2. Wrzuć tam plik `.py`, np. [`examples/hello_plugin.py`](examples/hello_plugin.py).
 3. Uruchom UsefulBar ponownie.
-
-Minimalna wtyczka:
 
 ```python
 from usefulbar.plugin_base import Plugin, Query, Result
@@ -158,43 +166,54 @@ class HelloPlugin(Plugin):
         return [Result(title=text, subtitle="Enter kopiuje", copy_text=text)]
 ```
 
-Przydatne elementy API:
-
-- `Result(title, subtitle, icon, action=..., copy_text=..., complete_to=..., score=...)`. `action` to funkcja wywoływana po Enter, `copy_text` to tekst kopiowany do schowka.
-- `self.ctx.open_url(url)`, `self.ctx.copy(text)`, `self.ctx.notify(tytuł, treść)`, `self.ctx.schedule(sekundy, funkcja)`
-- `self.ctx.get_json(url, params)` pobiera dane z internetu z pamięcią podręczną. Ustaw wtedy `slow = True`, a wtyczka będzie działać w tle i nie zablokuje okna.
-- `fallback = True` + `handle_fallback(query)`: wtyczka reaguje też na zapytania bez słowa kluczowego.
+| Element API | Do czego |
+|---|---|
+| `Result(title, subtitle, icon, action=..., copy_text=..., complete_to=..., score=...)` | wynik; `action` to funkcja po Enter, `copy_text` to tekst kopiowany do schowka |
+| `self.ctx.open_url(url)`, `self.ctx.copy(text)` | otwarcie adresu, kopiowanie |
+| `self.ctx.notify(tytuł, treść)`, `self.ctx.schedule(sekundy, funkcja)` | powiadomienie, opóźnione zadanie |
+| `self.ctx.get_json(url, params)` | dane z internetu z pamięcią podręczną; ustaw wtedy `slow = True`, a wtyczka działa w tle |
+| `fallback = True` + `handle_fallback(query)` | wtyczka reaguje też na zapytania bez słowa kluczowego |
 
 ## Prywatność i bezpieczeństwo
 
-- Do internetu trafiają tylko zapytania do **NBP** (kursy) i **Open-Meteo** (pogoda: sama nazwa miasta). Wyszukiwarki otwierają się w Twojej przeglądarce.
-- **Historia schowka** jest tylko w pamięci RAM i znika po zamknięciu aplikacji, bo w schowku często bywają hasła i dane osobowe.
-- **Hasła** są generowane lokalnie i nie trafiają do historii poleceń.
-- Notatki (`notes.json`) i historia poleceń (`history.json`) leżą tylko na Twoim dysku, w folderze danych aplikacji.
-- Kalkulator liczy przez analizę składni (AST), a nie przez `eval`, więc wpisany tekst nie może uruchomić żadnego kodu.
-- Imiona wpisane do losowania nie są zapisywane.
+- 🌐 **Do internetu** trafiają tylko zapytania do **NBP** (kursy) i **Open-Meteo** (pogoda: sama nazwa miasta).
+  Wyszukiwarki otwierają się w Twojej przeglądarce. Pozostałe 12 wtyczek działa offline.
+- 📋 **Historia schowka** jest tylko w pamięci RAM i znika po zamknięciu aplikacji, bo w schowku często bywają hasła.
+- 🔑 **Hasła** są generowane lokalnie (`secrets`) i nie trafiają do historii poleceń.
+- 📂 **Notatki** (`notes.json`) i historia poleceń (`history.json`) leżą tylko w folderze danych aplikacji.
+- 🧮 **Kalkulator** liczy przez analizę składni (AST), a nie przez `eval`, więc wpisany tekst nie uruchomi żadnego kodu.
+- 🎲 Imiona wpisane do losowania nie są zapisywane.
 
-## Struktura projektu
+## Rozwiązywanie problemów
 
+**macOS: ⌥+Spacja wpisuje spację zamiast otwierać pasek**
+- ⌥+Spacja normalnie wpisuje twardą spację. Gdy UsefulBar nie działa, wpisze się spacja. Uruchom aplikację
+  albo zmień `hotkey` w ustawieniach.
+
+**Windows: Alt+Spacja otwiera menu okna**
+- Skrót obsługuje biblioteka `keyboard`, która „połyka” Alt+Spacja. Gdy menu się pojawia, UsefulBar nie działa
+  albo inny program zajął skrót.
+
+**Pogoda albo kursy się nie ładują**
+- Te dwie wtyczki potrzebują internetu. Wyniki są pamiętane przez chwilę, więc po powrocie sieci spróbuj ponownie.
+
+## Budowanie ze źródeł
+
+**Wymagania:** Python 3.9+.
+
+```bash
+git clone https://github.com/SmileyyPK/UsefulBar.git
+cd UsefulBar
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python run.py                    # --show od razu pokazuje pasek
 ```
-usefulbar/
-  app.py             okno Qt, zasobnik, powiadomienia, historia (wspólne)
-  theme.py           kolory i czcionki (czarno-czerwony motyw)
-  assets/fonts/      Space Grotesk i JetBrains Mono (licencja OFL)
-  hotkey.py          globalny skrót: keyboard (Windows) / Carbon (macOS) / pynput
-  platform_utils.py  różnice Windows ↔ macOS (otwieranie, blokada, lista aplikacji)
-  plugin_base.py     klasy Plugin, Result, Query
-  plugin_manager.py  ładowanie wtyczek i kierowanie zapytań
-  context.py         API dla wtyczek (schowek, internet, timery)
-  config.py          ustawienia JSON
-  plugins/           wbudowane wtyczki (każdy plik ładuje się automatycznie)
-tests/               testy (pytest), bez internetu i bez GUI
-scripts/             uruchamianie i budowanie dla Windows / macOS
-packaging/           budowanie wersji do pobrania (PyInstaller, ikona)
-.github/workflows/   automatyczne buildy macOS + Windows i publikacja w Releases
-```
 
-Testy:
+Skróty: `scripts\run_windows.bat` i `scripts\build_windows.bat` (Windows), `./scripts/run_macos.sh`
+i `./scripts/build_macos.sh` (macOS). Wynik budowania trafia do `dist/upload/`.
+
+**Testy:**
 
 ```bash
 pip install -r requirements-dev.txt
@@ -202,18 +221,55 @@ python -m pytest
 python -m usefulbar --selftest   # szybki test wtyczek bez okna
 ```
 
-Nowa wersja do pobrania: `git tag v1.0.1 && git push --tags`, a GitHub Actions zbuduje
-aplikację na macOS (Apple Silicon i Intel) i Windows i doda pliki do Releases.
+Testy działają bez internetu i bez okna: sprawdzają kalkulator (procenty, dzielenie przez zero, bezpieczeństwo
+bez `eval`), kursy walut (na podstawionym API), minutniki, jednostki, daty, hasła, notatki, dopasowanie
+aplikacji, skróty, kierowanie zapytań do wtyczek i ładowanie własnych wtyczek.
 
-## Pomysły na kolejne wtyczki
+## Jak to działa (architektura)
 
-- `tlumacz` z wynikiem w pasku (np. przez API DeepL)
-- `plan`: plan lekcji na dziś z pliku CSV
-- `todo` z terminami i przypomnieniami
-- `emoji serce`: wyszukiwarka emoji
-- `kolor #4c6ef5`: podgląd i konwersja HEX ↔ RGB
-- `qr tekst`: generowanie kodu QR
+```
+usefulbar/
+├── app.py             // okno Qt, zasobnik, powiadomienia, historia (wspólne)
+├── theme.py           // kolory i czcionki (czarno-czerwony motyw)
+├── hotkey.py          // globalny skrót: keyboard (Windows) / Carbon (macOS) / pynput
+├── platform_utils.py  // różnice Windows ↔ macOS (otwieranie, blokada, lista aplikacji)
+├── plugin_base.py     // klasy Plugin, Result, Query
+├── plugin_manager.py  // ładowanie wtyczek i kierowanie zapytań
+├── context.py         // API dla wtyczek (schowek, internet, timery)
+├── config.py          // ustawienia JSON
+├── plugins/           // wbudowane wtyczki (każdy plik ładuje się automatycznie)
+└── assets/fonts/      // Space Grotesk i JetBrains Mono (licencja OFL)
+```
+
+**Wtyczki.** `plugin_manager.py` ładuje każdy plik z `plugins/` i z folderu własnych wtyczek. Zapytanie trafia do
+wtyczki po słowie kluczowym (`kurs`, `pogoda`…), a gdy żadna nie pasuje, do wtyczek z `fallback = True`
+(np. kalkulator).
+
+**Wolne wtyczki** (`slow = True`) działają w osobnym wątku, więc pasek nie zamarza, gdy czeka na NBP albo pogodę.
+
+## Wydawanie nowej wersji
+
+Workflow [`release.yml`](.github/workflows/release.yml) buduje wersje na macOS (Apple Silicon i Intel)
+i Windows i publikuje pliki w Releases:
+
+```bash
+git tag v1.1.1
+git push --tags
+```
+
+## Odinstalowanie
+
+1. W pasku wpisz `wyjdz` (albo zamknij z ikony w zasobniku / pasku menu).
+2. Usuń `UsefulBar.app` z **Aplikacji** albo plik `UsefulBar-Windows.exe` (i skrót z `shell:startup`, jeśli był).
+3. Usuń dane: `~/Library/Application Support/UsefulBar` (macOS) albo `%APPDATA%\UsefulBar` (Windows).
 
 ## Licencja
 
-MIT – możesz używać, zmieniać i rozpowszechniać ten kod, jeśli zostawisz informację o autorze. Pełna treść jest w pliku [LICENSE](LICENSE).
+[MIT](LICENSE): możesz używać, zmieniać i rozpowszechniać ten kod, jeśli zostawisz informację o autorze.
+
+Czcionki [Space Grotesk](https://github.com/floriankarsten/space-grotesk) i
+[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) są na licencji SIL Open Font License.
+
+---
+
+<p align="center">Zrobione przez <a href="https://smileyypk.github.io">Smileyy</a> · więcej aplikacji na <a href="https://smileyypk.github.io">smileyypk.github.io</a></p>
