@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (QApplication, QFrame, QGraphicsDropShadowEffect,
                                QStyledItemDelegate, QStyleOptionViewItem, QSystemTrayIcon,
                                QVBoxLayout, QWidget)
 
-from . import __version__, platform_utils
+from . import APP_NAME, REPO, __version__, platform_utils, updates
 from .config import Config
 from .context import AppContext
 from .hotkey import create_hotkey
@@ -707,8 +707,12 @@ def results_label(n: int) -> str:
     return f"{n} wyników"
 
 
+UPDATE_EVERY_MS = 24 * 60 * 60 * 1000  # UsefulBar działa w tle całymi dniami — sprawdzamy raz na dobę
+
+
 class UsefulBarApp(QObject):
     hotkey_pressed = Signal()
+    update_checked = Signal(object, object, bool)  # (Release | None, błąd | None, ręcznie?) z wątku w tle
 
     def __init__(self, qapp: QApplication, config: Config) -> None:
         super().__init__()
@@ -721,6 +725,8 @@ class UsefulBarApp(QObject):
         self.manager.load_all()
         self.hotkey_label = pretty_hotkey(self.config.get("hotkey", "alt+space"))
         self._alerts: List[QMessageBox] = []  # otwarte okienka „Czas minął!” (bez referencji Qt by je usunął)
+        self.update_release: Optional[updates.Release] = None
+        self._update_announced = ""
 
         self.window = SearchWindow(self)
         self.tray = QSystemTrayIcon(make_tray_icon(), self)
@@ -728,6 +734,13 @@ class UsefulBarApp(QObject):
         self._build_tray_menu()
         self.tray.show()
         self.tray.activated.connect(self._on_tray_activated)
+        self.tray.messageClicked.connect(self._on_message_clicked)
+        self.update_checked.connect(self._on_update_checked)  # sygnał przenosi wynik do wątku Qt
+        self.update_timer = QTimer(self, interval=UPDATE_EVERY_MS)
+        self.update_timer.timeout.connect(self.check_updates)
+        if updates.auto_check_allowed():
+            QTimer.singleShot(5000, self.check_updates)
+            self.update_timer.start()
 
         self.hotkey_pressed.connect(self.window.toggle)  # bezpieczne między wątkami
         self.hotkey, errors = create_hotkey(self.config.get("hotkey", "alt+space"),
@@ -760,6 +773,7 @@ class UsefulBarApp(QObject):
             ("Ustawienia…", lambda: self.context.open_path(str(self.config.path))),
             ("Folder wtyczek…", lambda: self.context.open_path(str(self.config.data_dir / "plugins"))),
             (None, None),
+            ("update", self._on_update_action),
             ("Zamknij UsefulBar", self.quit),
         ]
         for label, slot in actions:
@@ -769,12 +783,52 @@ class UsefulBarApp(QObject):
             act = QAction(label, menu)
             act.triggered.connect(slot)
             menu.addAction(act)
+            if label == "update":
+                self.update_action = act
+        self._refresh_update_action()
         self._menu = menu  # referencja, żeby menu nie zniknęło
         self.tray.setContextMenu(menu)
 
     def _on_tray_activated(self, reason) -> None:
         if reason == QSystemTrayIcon.Trigger and not platform_utils.IS_MAC:
             self.window.toggle()
+
+    # --- aktualizacje --------------------------------------------------------
+    def check_updates(self, manual: bool = False) -> None:
+        updates.check_in_background(REPO, APP_NAME, __version__,
+                                    lambda found, error: self.update_checked.emit(found, error, manual))
+
+    def _on_update_checked(self, found: Optional[updates.Release], error: Optional[str], manual: bool) -> None:
+        if found:
+            self.update_release = found
+            self._refresh_update_action()
+            if manual or found.version != self._update_announced:
+                self._update_announced = found.version
+                self.notify(f"Nowa wersja UsefulBar {found.version}",
+                            "Kliknij, żeby pobrać (albo wybierz „Pobierz nową wersję” w menu).")
+        elif manual:
+            self._refresh_update_action()
+            self.notify("UsefulBar", error or f"Masz najnowszą wersję ({__version__}).")
+
+    def _refresh_update_action(self) -> None:
+        if self.update_release:
+            self.update_action.setText(f"Pobierz nową wersję {self.update_release.version}…")
+        else:
+            self.update_action.setText(f"Sprawdź aktualizacje (v{__version__})…")
+
+    def _on_update_action(self) -> None:
+        if self.update_release:
+            self._download_update()
+        else:
+            self.update_action.setText("Sprawdzam aktualizacje…")
+            self.check_updates(manual=True)
+
+    def _on_message_clicked(self) -> None:
+        if self.update_release:
+            self._download_update()
+
+    def _download_update(self) -> None:
+        self.context.open_url(self.update_release.download_url)
 
     # --- powiadomienia -------------------------------------------------------
     def notify(self, title: str, message: str, alert: bool = False) -> None:
