@@ -37,7 +37,8 @@
 | `yt lofi` | wyszukiwanie na YouTube w przeglądarce |
 
 Pasek wywołujesz **Alt+Spacja** na Windowsie albo **⌥ Option+Spacja** na Macu. Każde polecenie to osobna
-**wtyczka**, więc możesz dopisywać nowe bez końca.
+**wtyczka**, więc możesz dopisywać nowe bez końca. O nowej wersji UsefulBar powie sam: powiadomieniem
+i pozycją **Pobierz nową wersję** w menu zasobnika.
 
 ## Spis treści
 
@@ -178,6 +179,9 @@ class HelloPlugin(Plugin):
 
 - 🌐 **Do internetu** trafiają tylko zapytania do **NBP** (kursy) i **Open-Meteo** (pogoda: sama nazwa miasta).
   Wyszukiwarki otwierają się w Twojej przeglądarce. Pozostałe 12 wtyczek działa offline.
+- 🔔 **Sprawdzanie aktualizacji:** przy starcie i raz na dobę jedno zapytanie do `api.github.com` o najnowsze
+  wydanie, bez żadnych Twoich danych. Ręcznie: menu zasobnika → **Sprawdź aktualizacje**. Automatyczne
+  sprawdzanie wyłączysz zmienną środowiskową `SMILEYY_NO_UPDATE_CHECK=1`.
 - 📋 **Historia schowka** jest tylko w pamięci RAM i znika po zamknięciu aplikacji, bo w schowku często bywają hasła.
 - 🔑 **Hasła** są generowane lokalnie (`secrets`) i nie trafiają do historii poleceń.
 - 📂 **Notatki** (`notes.json`) i historia poleceń (`history.json`) leżą tylko w folderze danych aplikacji.
@@ -237,6 +241,7 @@ usefulbar/
 ├── plugin_manager.py  // ładowanie wtyczek i kierowanie zapytań
 ├── context.py         // API dla wtyczek (schowek, internet, timery)
 ├── config.py          // ustawienia JSON
+├── updates.py         // sprawdzanie aktualizacji (GitHub Releases)
 ├── plugins/           // wbudowane wtyczki (każdy plik ładuje się automatycznie)
 └── assets/fonts/      // Space Grotesk i JetBrains Mono (licencja OFL)
 ```
@@ -244,6 +249,9 @@ usefulbar/
 **Wtyczki.** `plugin_manager.py` ładuje każdy plik z `plugins/` i z folderu własnych wtyczek. Zapytanie trafia do
 wtyczki po słowie kluczowym (`kurs`, `pogoda`…), a gdy żadna nie pasuje, do wtyczek z `fallback = True`
 (np. kalkulator).
+
+**Aktualizacje.** `updates.py` w osobnym wątku pobiera `releases/latest` z API GitHuba i porównuje numer wersji
+z tagiem, z którego zbudowano aplikację. Wynik wraca do wątku Qt sygnałem `update_checked`.
 
 **Wolne wtyczki** (`slow = True`) działają w osobnym wątku, więc pasek nie zamarza, gdy czeka na NBP albo pogodę.
 
