@@ -131,7 +131,8 @@ Wpisz `ustawienia` w pasku albo otwórz plik ręcznie:
 }
 ```
 
-`hotkey` może być np. `ctrl+space`, `ctrl+shift+k`, `cmd+shift+space` (macOS). `theme`: `dark` lub `light`.
+`hotkey` może być np. `ctrl+space`, `ctrl+shift+k`, `cmd+shift+space` (macOS). `theme`: jest tylko
+ciemny, czarno-czerwony motyw (`dark`); stara wartość `light` jest ignorowana.
 Po zmianie uruchom aplikację ponownie.
 
 ## Własne wtyczki
@@ -178,6 +179,8 @@ Przydatne elementy API:
 ```
 usefulbar/
   app.py             okno Qt, zasobnik, powiadomienia, historia (wspólne)
+  theme.py           kolory i czcionki (czarno-czerwony motyw)
+  assets/fonts/      Space Grotesk i JetBrains Mono (licencja OFL)
   hotkey.py          globalny skrót: keyboard (Windows) / Carbon (macOS) / pynput
   platform_utils.py  różnice Windows ↔ macOS (otwieranie, blokada, lista aplikacji)
   plugin_base.py     klasy Plugin, Result, Query

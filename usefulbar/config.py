@@ -18,7 +18,7 @@ DEFAULTS: Dict[str, Any] = {
     "default_city": "Warszawa",
     "base_currency": "PLN",
     "max_results": 8,
-    "theme": "dark",  # "dark" | "light"
+    "theme": "dark",  # tylko ciemny motyw; stara wartość "light" jest ignorowana
     "clipboard_history_size": 25,
     # Własne wyszukiwarki: słowo kluczowe -> adres z {q}
     "search_engines": {},

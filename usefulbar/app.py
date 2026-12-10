@@ -3,18 +3,21 @@ from __future__ import annotations
 
 import itertools
 import json
+import re
 import sys
 from typing import Any, Callable, List, Optional
 
-from PySide6.QtCore import (QObject, QRect, QRunnable, QSize, Qt, QThreadPool,
-                            QTimer, Signal)
+from PySide6.QtCore import (QObject, QPointF, QRectF, QRunnable, QSize, Qt,
+                            QThreadPool, QTimer, Signal)
 from PySide6.QtGui import (QAction, QColor, QCursor, QFont, QGuiApplication, QIcon,
-                           QKeyEvent, QPainter, QPainterPath, QPixmap)
+                           QFontMetrics, QKeyEvent, QLinearGradient, QPainter, QPainterPath,
+                           QPalette, QPen, QPixmap)
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
-from PySide6.QtWidgets import (QApplication, QFrame, QGraphicsDropShadowEffect, QLabel,
-                               QLineEdit, QListWidget, QListWidgetItem, QMenu,
-                               QMessageBox, QStyle, QStyledItemDelegate,
-                               QStyleOptionViewItem, QSystemTrayIcon, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QFrame, QGraphicsDropShadowEffect,
+                               QHBoxLayout, QLabel, QLineEdit, QListWidget,
+                               QListWidgetItem, QMenu, QMessageBox, QSizePolicy, QStyle,
+                               QStyledItemDelegate, QStyleOptionViewItem, QSystemTrayIcon,
+                               QVBoxLayout, QWidget)
 
 from . import __version__, platform_utils
 from .config import Config
@@ -22,16 +25,16 @@ from .context import AppContext
 from .hotkey import create_hotkey
 from .plugin_base import Result
 from .plugin_manager import PluginManager
+from .theme import COLORS, font, load_fonts
 
 SERVER_NAME = "UsefulBar-single-instance"
 HISTORY_SIZE = 50
 
-THEMES = {
-    "dark": dict(bg="#1e1f24", border="#34363d", text="#f2f2f5", sub="#9a9ca5",
-                 sel="#3b5bdb", sel_sub="#dbe4ff", input_bg="#1e1f24"),
-    "light": dict(bg="#fbfbfd", border="#d7d8de", text="#1c1d21", sub="#6b6e78",
-                  sel="#4c6ef5", sel_sub="#e7ecff", input_bg="#fbfbfd"),
-}
+# Wygląd: jeden, ciemny motyw (czarno-czerwony, jak strona smileyy). Klucz "theme"
+# w config.json zostaje dla zgodności, ale każda wartość ("dark", "light"…) daje ten sam motyw.
+ROW_HEIGHT = 56   # wysokość wiersza wyników
+LIST_PAD = 6      # odstęp listy od góry i dołu
+ERROR_ICONS = ("⚠️", "⚠")  # wiersze z błędem (Plugin.error) mają jasnoczerwony tytuł
 ROLE_RESULT = Qt.UserRole + 1
 
 
@@ -91,13 +94,31 @@ class SlowSearch(QRunnable):
 
 
 # --------------------------------------------------------------------------- wygląd listy
+def enter_hint(result: Result) -> str:
+    """Podpowiedź na zaznaczonym wierszu: co zrobi Enter (tak samo jak w run_selected)."""
+    if result.action is not None:
+        return "↵ uruchom"
+    if result.copy_text is not None:
+        return "↵ kopiuj"
+    if result.complete_to:
+        return "↵ wpisz"
+    return ""
+
+
 class ResultDelegate(QStyledItemDelegate):
+    """Wiersz wyniku: emoji w ciemnym kwadracie, tytuł i przygaszony podpis.
+    Zaznaczony wiersz ma czerwony gradient i biały tekst – jak demo na stronie."""
+
     def __init__(self, theme: dict, parent=None) -> None:
         super().__init__(parent)
         self.theme = theme
+        self.icon_font = font(18)
+        self.title_font = font(15, QFont.Weight.Medium)
+        self.sub_font = font(12)
+        self.hint_font = font(11, mono=True)
 
     def sizeHint(self, option, index) -> QSize:
-        return QSize(option.rect.width(), 52)
+        return QSize(option.rect.width(), ROW_HEIGHT)
 
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
         result: Result = index.data(ROLE_RESULT)
@@ -106,54 +127,195 @@ class ResultDelegate(QStyledItemDelegate):
         t = self.theme
         painter.save()
         painter.setRenderHint(QPainter.Antialiasing)
-        rect = option.rect.adjusted(6, 2, -6, -2)
+        rect = QRectF(option.rect).adjusted(6, 0, -6, 0)
         selected = bool(option.state & QStyle.State_Selected)
-        if selected:
+        hovered = bool(option.state & QStyle.State_MouseOver)
+        is_error = result.icon in ERROR_ICONS
+
+        if selected or hovered:
             path = QPainterPath()
-            path.addRoundedRect(rect, 8, 8)
-            painter.fillPath(path, QColor(t["sel"]))
+            path.addRoundedRect(rect, 11, 11)
+            if selected:
+                grad = QLinearGradient(rect.topLeft(), rect.topRight())
+                grad.setColorAt(0, QColor(t["red"]))
+                grad.setColorAt(1, QColor(t["red2"]))
+                painter.fillPath(path, grad)
+            else:
+                painter.fillPath(path, QColor(t["panel2"]))
 
-        icon_font = QFont(painter.font())
-        icon_font.setPointSize(18)
-        painter.setFont(icon_font)
+        # emoji w zaokrąglonym kwadracie
+        box = QRectF(rect.left() + 12, rect.center().y() - 17, 34, 34)
+        path = QPainterPath()
+        path.addRoundedRect(box, 9, 9)
+        painter.fillPath(path, QColor(0, 0, 0, 46) if selected else QColor(t["icon_bg"]))
+        painter.setFont(self.icon_font)
         painter.setPen(QColor(t["text"]))
-        painter.drawText(QRect(rect.left() + 10, rect.top(), 32, rect.height()),
-                         Qt.AlignCenter, result.icon)
+        painter.drawText(box, Qt.AlignCenter, result.icon)
 
-        text_left = rect.left() + 52
-        text_width = rect.width() - 60 - (40 if index.row() < 9 else 0)
-        title_font = QFont(painter.font())
-        title_font.setPointSize(13)
-        painter.setFont(title_font)
-        painter.setPen(QColor("#ffffff" if selected else t["text"]))
-        fm = painter.fontMetrics()
-        title = fm.elidedText(result.title, Qt.ElideRight, text_width)
-        if result.subtitle:
-            painter.drawText(QRect(text_left, rect.top() + 6, text_width, 22),
-                             Qt.AlignLeft | Qt.AlignVCenter, title)
-            sub_font = QFont(painter.font())
-            sub_font.setPointSize(10)
-            painter.setFont(sub_font)
-            painter.setPen(QColor(t["sel_sub"] if selected else t["sub"]))
-            sub = painter.fontMetrics().elidedText(result.subtitle, Qt.ElideRight, text_width)
-            painter.drawText(QRect(text_left, rect.top() + 27, text_width, 18),
-                             Qt.AlignLeft | Qt.AlignVCenter, sub)
+        # po prawej: na zaznaczonym „↵ kopiuj”, na pozostałych skrót Ctrl/Cmd+1..9
+        right = rect.right() - 14
+        if selected:
+            hint = enter_hint(result)
+        elif index.row() < 9:
+            hint = ("⌘" if platform_utils.IS_MAC else "Ctrl+") + str(index.row() + 1)
         else:
-            painter.drawText(QRect(text_left, rect.top(), text_width, rect.height()),
-                             Qt.AlignLeft | Qt.AlignVCenter, title)
+            hint = ""
+        if hint:
+            painter.setFont(self.hint_font)
+            hint_w = painter.fontMetrics().horizontalAdvance(hint)
+            painter.setPen(QColor(255, 255, 255, 217) if selected else QColor(t["dim"]))
+            painter.drawText(QRectF(right - hint_w, rect.top(), hint_w, rect.height()),
+                             Qt.AlignRight | Qt.AlignVCenter, hint)
+            right -= hint_w + 16
 
-        if index.row() < 9:  # podpowiedź skrótu Ctrl/Cmd+1..9
-            hint_font = QFont(painter.font())
-            hint_font.setPointSize(10)
-            painter.setFont(hint_font)
-            painter.setPen(QColor(t["sel_sub"] if selected else t["sub"]))
-            mod = "⌘" if platform_utils.IS_MAC else "Ctrl+"
-            painter.drawText(QRect(rect.right() - 50, rect.top(), 42, rect.height()),
-                             Qt.AlignRight | Qt.AlignVCenter, f"{mod}{index.row() + 1}")
+        text_left = box.right() + 12
+        text_width = max(0.0, right - text_left)
+        painter.setFont(self.title_font)
+        fm_title = painter.fontMetrics()
+        title = fm_title.elidedText(result.title, Qt.ElideRight, int(text_width))
+        if selected:
+            title_color = QColor("#ffffff")
+        else:
+            title_color = QColor(t["error"] if is_error else t["text"])
+        if result.subtitle:
+            fm_sub = QFontMetrics(self.sub_font)
+            block = fm_title.height() + 1 + fm_sub.height()
+            top = rect.center().y() - block / 2
+            painter.setPen(title_color)
+            painter.drawText(QRectF(text_left, top, text_width, fm_title.height()),
+                             Qt.AlignLeft | Qt.AlignVCenter, title)
+            painter.setFont(self.sub_font)
+            painter.setPen(QColor(255, 255, 255, 199) if selected else QColor(t["dim"]))
+            sub = painter.fontMetrics().elidedText(result.subtitle, Qt.ElideRight,
+                                                   int(text_width))
+            painter.drawText(QRectF(text_left, top + fm_title.height() + 1, text_width,
+                                    fm_sub.height()), Qt.AlignLeft | Qt.AlignVCenter, sub)
+        else:
+            painter.setPen(title_color)
+            painter.drawText(QRectF(text_left, rect.top(), text_width, rect.height()),
+                             Qt.AlignLeft | Qt.AlignVCenter, title)
         painter.restore()
 
 
 # --------------------------------------------------------------------------- okno
+class SearchIcon(QWidget):
+    """Czerwona lupa przed polem wpisywania (rysowana, więc ostra na każdym ekranie)."""
+
+    def __init__(self, color: str, parent=None) -> None:
+        super().__init__(parent)
+        self.color = color
+        self.setFixedSize(22, 22)
+
+    def paintEvent(self, _event) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        s = self.width() / 24  # rysunek w siatce 24×24, jak ikona na stronie
+        pen = QPen(QColor(self.color), 2 * s)
+        pen.setCapStyle(Qt.RoundCap)
+        p.setPen(pen)
+        p.setBrush(Qt.NoBrush)
+        p.drawEllipse(QPointF(11 * s, 11 * s), 7 * s, 7 * s)
+        p.drawLine(QPointF(20 * s, 20 * s), QPointF(16.4 * s, 16.4 * s))
+        p.end()
+
+
+class FooterBar(QWidget):
+    """Stopka paska: podpowiedzi klawiszy (mono, klawisze w ramkach) i znak „UsefulBar”.
+
+    Tekst w nawiasach kwadratowych rysujemy jako klawisz, np. "[↵] uruchom".
+    """
+
+    HEIGHT = 38
+    _KEY = re.compile(r"\[([^\]]+)\]")
+
+    def __init__(self, theme: dict, parent=None) -> None:
+        super().__init__(parent)
+        self.theme = theme
+        self._text = ""
+        self.separator = True  # linia u góry (bez listy wystarczy linia pod polem wpisywania)
+        self.text_font = font(11, mono=True)
+        self.key_font = font(10, mono=True)
+        self.brand = brand_pixmap(64)
+        self.setFixedHeight(self.HEIGHT)
+
+    def setText(self, text: str) -> None:
+        self._text = text
+        self.update()
+
+    def text(self) -> str:
+        return self._text
+
+    def _parts(self):
+        pos = 0
+        for m in self._KEY.finditer(self._text):
+            if m.start() > pos:
+                yield False, self._text[pos:m.start()]
+            yield True, m.group(1)
+            pos = m.end()
+        if pos < len(self._text):
+            yield False, self._text[pos:]
+
+    def paintEvent(self, _event) -> None:
+        t = self.theme
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        w, h = self.width(), self.height()
+        # tło bg-2 z dolnymi rogami dopasowanymi do zaokrąglenia ramki + linia u góry
+        bg = QPainterPath()
+        bg.addRoundedRect(QRectF(0, -24, w, h + 24), 17, 17)
+        p.setClipRect(0, 0, w, h)
+        p.fillPath(bg, QColor(t["bg2"]))
+        p.setClipping(False)
+        if self.separator:
+            p.fillRect(QRectF(0, 0, w, 1), QColor(t["line"]))
+        cy = (h + 1) / 2
+
+        # po prawej: znak aplikacji
+        p.setFont(self.text_font)
+        fm = p.fontMetrics()
+        name = "UsefulBar"
+        name_w = fm.horizontalAdvance(name)
+        x_name = w - 16 - name_w
+        p.setPen(QColor(t["dim"]))
+        p.drawText(QRectF(x_name, 0, name_w, h), Qt.AlignVCenter | Qt.AlignLeft, name)
+        icon = QRectF(x_name - 7 - 14, cy - 7, 14, 14)
+        p.setRenderHint(QPainter.SmoothPixmapTransform)
+        p.drawPixmap(icon, self.brand, QRectF(self.brand.rect()))
+        limit = icon.left() - 20
+
+        # po lewej: podpowiedzi
+        x = 16.0
+        for is_key, part in self._parts():
+            if is_key:
+                p.setFont(self.key_font)
+                kw = p.fontMetrics().horizontalAdvance(part) + 10
+                kw = max(kw, 17.0)
+                if x + kw > limit:
+                    break
+                key = QRectF(x, cy - 9, kw, 18)
+                path = QPainterPath()
+                path.addRoundedRect(key, 5, 5)
+                p.fillPath(path, QColor(t["line2"]))  # obrys (u dołu grubszy, jak <kbd>)
+                inner = QPainterPath()
+                inner.addRoundedRect(key.adjusted(1, 1, -1, -2), 4, 4)
+                p.fillPath(inner, QColor(t["panel2"]))
+                p.setPen(QColor(t["muted"]))
+                p.drawText(key.adjusted(0, 0, 0, -1), Qt.AlignCenter, part)
+                x += kw + 3
+            else:
+                p.setFont(self.text_font)
+                fm = p.fontMetrics()
+                pw = fm.horizontalAdvance(part)
+                p.setPen(QColor(t["dim"]))
+                if x + pw > limit:
+                    part = fm.elidedText(part, Qt.ElideRight, int(limit - x))
+                    p.drawText(QRectF(x, 0, limit - x, h), Qt.AlignVCenter | Qt.AlignLeft, part)
+                    break
+                p.drawText(QRectF(x, 0, pw + 1, h), Qt.AlignVCenter | Qt.AlignLeft, part)
+                x += pw
+        p.end()
+
+
 class SearchInput(QLineEdit):
     navigate = Signal(int)
     activate = Signal()
@@ -197,7 +359,7 @@ class SearchWindow(QWidget):
     def __init__(self, app: "UsefulBarApp") -> None:
         super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
         self.app = app
-        self.theme = THEMES.get(app.config.get("theme"), THEMES["dark"])
+        self.theme = COLORS  # tylko ciemny motyw – config "theme" nie zmienia wyglądu
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setWindowTitle("UsefulBar")
         self._request_ids = itertools.count(1)
@@ -209,34 +371,59 @@ class SearchWindow(QWidget):
         self.frame = QFrame(self)
         self.frame.setObjectName("frame")
         self.frame.setStyleSheet(f"""
-            #frame {{ background: {t['bg']}; border: 1px solid {t['border']}; border-radius: 14px; }}
-            QLineEdit {{ background: {t['input_bg']}; color: {t['text']}; border: none;
-                         font-size: 22px; padding: 14px 16px 10px 16px;
-                         selection-background-color: {t['sel']}; }}
-            QListWidget {{ background: transparent; border: none; outline: none; }}
-            QLabel#status {{ color: {t['sub']}; font-size: 11px; padding: 4px 16px 8px 16px; }}
+            #frame {{ background: {t['panel']}; border: 1px solid {t['line2']};
+                      border-radius: 18px; }}
+            #header {{ background: transparent; border: none;
+                       border-bottom: 1px solid {t['line']}; }}
+            QLineEdit {{ background: transparent; color: {t['text']}; border: none; padding: 0;
+                         selection-background-color: {t['red']};
+                         selection-color: {t['on_red']}; }}
+            QListWidget {{ background: transparent; border: none; outline: none;
+                           padding: {LIST_PAD}px 0; }}
+            QLabel#esc {{ color: {t['dim']}; background: {t['panel2']};
+                          border: 1px solid {t['line2']}; border-bottom-width: 2px;
+                          border-radius: 6px; padding: 0 6px 1px 6px; }}
         """)
         shadow = QGraphicsDropShadowEffect(self)
-        shadow.setBlurRadius(40)
-        shadow.setOffset(0, 10)
-        shadow.setColor(QColor(0, 0, 0, 120))
+        shadow.setBlurRadius(44)
+        shadow.setOffset(0, 12)
+        shadow.setColor(QColor(0, 0, 0, 150))
         self.frame.setGraphicsEffect(shadow)
 
+        # u góry: czerwona lupa, duże pole wpisywania i klawisz „esc”
         self.input = SearchInput()
+        self.input.setFont(font(21, QFont.Weight.Medium))
         self.input.setPlaceholderText("Wpisz polecenie…  (? = lista poleceń)")
+        pal = self.input.palette()
+        pal.setColor(QPalette.PlaceholderText, QColor(t["dim"]))
+        self.input.setPalette(pal)
+        esc = QLabel("esc")
+        esc.setObjectName("esc")
+        esc.setFont(font(11, mono=True))
+        header = QFrame()
+        header.setObjectName("header")
+        header.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        head = QHBoxLayout(header)
+        head.setContentsMargins(18, 17, 16, 17)
+        head.setSpacing(12)
+        head.addWidget(SearchIcon(t["red"]))
+        head.addWidget(self.input, 1)
+        head.addWidget(esc, 0, Qt.AlignVCenter)
+
         self.list = QListWidget()
         self.list.setItemDelegate(ResultDelegate(self.theme, self.list))
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.list.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.list.setFocusPolicy(Qt.NoFocus)
+        self.list.setMouseTracking(True)  # podświetlenie wiersza pod kursorem
+        self.list.viewport().setAttribute(Qt.WA_Hover)
         self.list.itemClicked.connect(lambda _: self.run_selected())
-        self.status = QLabel()
-        self.status.setObjectName("status")
+        self.status = FooterBar(self.theme)
 
         inner = QVBoxLayout(self.frame)
         inner.setContentsMargins(0, 0, 0, 0)
         inner.setSpacing(0)
-        inner.addWidget(self.input)
+        inner.addWidget(header)
         inner.addWidget(self.list)
         inner.addWidget(self.status)
         outer = QVBoxLayout(self)
@@ -350,8 +537,12 @@ class SearchWindow(QWidget):
                 break
             items.append(Result(title=cmd, subtitle=f"{desc} · Tab wstawia", icon="💡",
                                 complete_to=cmd + ("" if cmd == "?" else " "), hide_after=False))
-        self.set_results(items, f"{self.app.hotkey_label} · ↑↓ wybór · Enter uruchom · "
-                                "Tab uzupełnij · Esc zamknij")
+        # [klawisz] = klawisz w ramce w stopce; komunikat o nieaktywnym skrócie to zwykły tekst
+        hotkey = self.app.hotkey_label
+        if getattr(self.app, "hotkey", True) is not None:
+            hotkey = f"[{hotkey}]"
+        self.set_results(items, f"{hotkey} · [↑][↓] wybór · [↵] uruchom · "
+                                "[Tab] uzupełnij · [Esc] zamknij")
 
     def set_results(self, results: List[Result], status: str) -> None:
         limit = int(self.app.config.get("max_results", 8))
@@ -362,13 +553,18 @@ class SearchWindow(QWidget):
             self.list.addItem(item)
         if self.list.count():
             self.list.setCurrentRow(0)
-        self.status.setText(status or f"{len(results)} wyników · Enter uruchom · Tab uzupełnij")
+        self.status.setText(status or f"{results_label(len(results))} · [↵] uruchom · [Tab] uzupełnij")
         self.adjust_height()
 
     def adjust_height(self) -> None:
         limit = int(self.app.config.get("max_results", 8))
         rows = min(self.list.count(), limit)
-        self.list.setFixedHeight(rows * 52 + (8 if rows else 0))
+        self.list.setFixedHeight(rows * ROW_HEIGHT + (2 * LIST_PAD if rows else 0))
+        self.status.separator = bool(rows)
+        self.status.update()
+        # Rozmiar ramki przeliczamy od razu – inaczej okno rośnie, ale nie maleje przy
+        # mniejszej liczbie wyników (zostaje puste miejsce).
+        self.frame.updateGeometry()
         self.adjustSize()
 
     # --- akcje -------------------------------------------------------------
@@ -442,22 +638,73 @@ def pretty_hotkey(hotkey: str) -> str:
     return ("" if platform_utils.IS_MAC else "+").join(parts)
 
 
-def make_tray_icon() -> QIcon:
-    pix = QPixmap(64, 64)
+def brand_pixmap(size: int = 128) -> QPixmap:
+    """Znak UsefulBar: zaokrąglony kwadrat w czerwonym gradiencie z białym „U”."""
+    pix = QPixmap(size, size)
     pix.fill(Qt.transparent)
     p = QPainter(pix)
     p.setRenderHint(QPainter.Antialiasing)
+    p.setRenderHint(QPainter.TextAntialiasing)
+    m = size / 16
+    rect = QRectF(m, m, size - 2 * m, size - 2 * m)
+    grad = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    grad.setColorAt(0, QColor(COLORS["red"]))
+    grad.setColorAt(1, QColor(COLORS["red2"]))
     path = QPainterPath()
-    path.addRoundedRect(4, 4, 56, 56, 14, 14)
-    p.fillPath(path, QColor("#4c6ef5"))
-    p.setPen(QColor("white"))
-    font = QFont()
-    font.setPointSize(30)
-    font.setBold(True)
-    p.setFont(font)
-    p.drawText(pix.rect(), Qt.AlignCenter, "U")
+    path.addRoundedRect(rect, size * 0.22, size * 0.22)
+    p.fillPath(path, grad)
+    p.setPen(QColor("#ffffff"))
+    p.setFont(font(max(1, round(size * 0.5)), QFont.Weight.Bold))
+    p.drawText(rect, Qt.AlignCenter, "U")
     p.end()
-    return QIcon(pix)
+    return pix
+
+
+def make_tray_icon() -> QIcon:
+    icon = QIcon()
+    for size in (32, 64, 128):  # kilka rozmiarów – ostra ikona w zasobniku i na Retinie
+        icon.addPixmap(brand_pixmap(size))
+    return icon
+
+
+def menu_style() -> str:
+    """Menu zasobnika (Windows rysuje je Qt; na macOS menu jest systemowe)."""
+    t = COLORS
+    return f"""
+        QMenu {{ background: {t['panel']}; color: {t['text']}; border: 1px solid {t['line2']};
+                 border-radius: 12px; padding: 6px; }}
+        QMenu::item {{ padding: 7px 22px 7px 12px; border-radius: 8px; background: transparent; }}
+        QMenu::item:selected {{ color: #ffffff; background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                                stop:0 {t['red']}, stop:1 {t['red2']}); }}
+        QMenu::item:disabled {{ color: {t['dim']}; }}
+        QMenu::separator {{ height: 1px; background: {t['line']}; margin: 5px 8px; }}
+    """
+
+
+def message_box_style() -> str:
+    """Okienko alertu (np. koniec minutnika): czarne tło, czerwony przycisk z czarnym tekstem."""
+    t = COLORS
+    return f"""
+        QMessageBox {{ background: {t['bg']}; }}
+        QLabel {{ color: {t['text']}; background: transparent; }}
+        QLabel#qt_msgbox_label {{ font-size: 20px; font-weight: 700; min-width: 280px; }}
+        QLabel#qt_msgbox_informativelabel {{ color: {t['muted']}; font-size: 14px;
+                                             min-width: 280px; }}
+        QPushButton {{ background: {t['red']}; color: {t['on_red']}; border: none;
+                       border-radius: 10px; padding: 8px 22px; min-width: 64px;
+                       font-size: 14px; font-weight: 700; }}
+        QPushButton:hover {{ background: {t['red_hover']}; }}
+        QPushButton:pressed {{ background: {t['red2']}; }}
+    """
+
+
+def results_label(n: int) -> str:
+    """„1 wynik”, „3 wyniki”, „14 wyników” – polska odmiana liczebnika."""
+    if n == 1:
+        return "1 wynik"
+    if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
+        return f"{n} wyniki"
+    return f"{n} wyników"
 
 
 class UsefulBarApp(QObject):
@@ -473,6 +720,7 @@ class UsefulBarApp(QObject):
         self.context.manager = self.manager
         self.manager.load_all()
         self.hotkey_label = pretty_hotkey(self.config.get("hotkey", "alt+space"))
+        self._alerts: List[QMessageBox] = []  # otwarte okienka „Czas minął!” (bez referencji Qt by je usunął)
 
         self.window = SearchWindow(self)
         self.tray = QSystemTrayIcon(make_tray_icon(), self)
@@ -500,6 +748,12 @@ class UsefulBarApp(QObject):
     # --- tray ----------------------------------------------------------------
     def _build_tray_menu(self) -> None:
         menu = QMenu()
+        menu.setFont(font(13))
+        menu.setStyleSheet(menu_style())
+        # zaokrąglone rogi menu (Windows); na macOS menu zasobnika jest natywne
+        menu.setWindowFlags(menu.windowFlags() | Qt.FramelessWindowHint
+                            | Qt.NoDropShadowWindowHint)
+        menu.setAttribute(Qt.WA_TranslucentBackground)
         actions = [
             ("Pokaż pasek", self.window.show_bar),
             ("Pomoc (lista poleceń)", lambda: (self.window.show_bar(), self.window.set_query("?"))),
@@ -528,9 +782,17 @@ class UsefulBarApp(QObject):
             self.tray.showMessage(title, message, QSystemTrayIcon.Information, 5000)
         if alert:
             QApplication.beep()
-            box = QMessageBox(QMessageBox.Information, title, message)
+            box = QMessageBox(QMessageBox.Information, title, title)
+            box.setInformativeText(message)  # tytuł jako nagłówek – macOS nie pokazuje tytułu okna
+            box.setFont(font(14))
+            box.setStyleSheet(message_box_style())
+            icon = brand_pixmap(96)
+            icon.setDevicePixelRatio(2)
+            box.setIconPixmap(icon)
             box.setWindowFlag(Qt.WindowStaysOnTopHint)
             box.setAttribute(Qt.WA_DeleteOnClose)
+            self._alerts.append(box)
+            box.finished.connect(lambda _=0, b=box: self._alerts.remove(b) if b in self._alerts else None)
             box.show()
             box.raise_()
             box.activateWindow()
@@ -609,6 +871,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("UsefulBar już działa – pokazuję pasek.")
         return 0
 
+    # Czcionki strony (Space Grotesk + JetBrains Mono); gdy się nie wczytają – systemowe.
+    if not load_fonts():
+        print("Nie udało się wczytać czcionek – używam systemowych.", file=sys.stderr)
+    qapp.setFont(font(13))
     platform_utils.prepare_background_app()
     app = UsefulBarApp(qapp, Config())
 

@@ -14,6 +14,7 @@ def selftest() -> int:
     from .context import AppContext
     from .hotkey import parse_hotkey
     from .plugin_manager import PluginManager
+    from .theme import FONTS_DIR
 
     import PySide6.QtNetwork  # noqa: F401
     import PySide6.QtWidgets  # noqa: F401
@@ -32,6 +33,7 @@ def selftest() -> int:
         "kalkulator": manager.search("calc 15% z 240", slow=False)[0].title == "36",
         "jednostki": manager.search("5 km na m", slow=False)[0].title == "5 km = 5000 m",
         "skrót": parse_hotkey("alt+space") == (["alt"], "space"),
+        "czcionki interfejsu": len(list(FONTS_DIR.glob("*.ttf"))) >= 6,
     }
     for name, ok in checks.items():
         print(("OK   " if ok else "BŁĄD ") + name)
