@@ -95,8 +95,8 @@ i na stronie [smileyypk.github.io](https://smileyypk.github.io):
 2. **Gdzie jest aplikacja.** Na Macu nie ma ikony w Docku, tylko **U** na pasku menu. Na Windowsie ikona jest
    w zasobniku obok zegara.
 3. **Wciśnij skrót** (Alt+Spacja / ⌥+Spacja) i wpisz `?`, żeby zobaczyć wszystkie wtyczki.
-4. **Start z systemem:** na Macu **Ustawienia systemowe → Ogólne → Rzeczy otwierane podczas logowania**, na
-   Windowsie `Win+R` → `shell:startup` i wrzuć tam skrót do `UsefulBar-Windows.exe`.
+4. **Start z systemem:** w menu ikony zaznacz **Uruchamiaj przy logowaniu**. Po zalogowaniu UsefulBar czeka
+   schowany, gotowy na skrót.
 
 > Na Macu skrót działa przez natywne API (Carbon `RegisterEventHotKey`), więc **nie trzeba** nadawać uprawnień
 > „Monitorowanie wprowadzania” ani „Dostępność”.
@@ -198,6 +198,11 @@ class HelloPlugin(Plugin):
 - Skrót obsługuje biblioteka `keyboard`, która „połyka” Alt+Spacja. Gdy menu się pojawia, UsefulBar nie działa
   albo inny program zajął skrót.
 
+**Nie startuje po zalogowaniu**
+- Po przeniesieniu aplikacji (np. do **Aplikacji**) uruchom ją raz ręcznie, a sama poprawi zapisaną ścieżkę.
+- macOS: sprawdź **Ustawienia systemowe → Ogólne → Rzeczy otwierane podczas logowania** („Pozwól w tle”).
+- Windows: opcja działa tylko w wersji `.exe`. Sprawdź też **Menedżer zadań → Aplikacje autostartu**.
+
 **Pogoda albo kursy się nie ładują**
 - Te dwie wtyczki potrzebują internetu. Wyniki są pamiętane przez chwilę, więc po powrocie sieci spróbuj ponownie.
 
@@ -242,6 +247,7 @@ usefulbar/
 ├── context.py         // API dla wtyczek (schowek, internet, timery)
 ├── config.py          // ustawienia JSON
 ├── updates.py         // sprawdzanie aktualizacji (GitHub Releases)
+├── autostart.py       // start przy logowaniu: LaunchAgent (macOS), klucz Run (Windows)
 ├── plugins/           // wbudowane wtyczki (każdy plik ładuje się automatycznie)
 └── assets/fonts/      // Space Grotesk i JetBrains Mono (licencja OFL)
 ```
@@ -252,6 +258,11 @@ wtyczki po słowie kluczowym (`kurs`, `pogoda`…), a gdy żadna nie pasuje, do 
 
 **Aktualizacje.** `updates.py` w osobnym wątku pobiera `releases/latest` z API GitHuba i porównuje numer wersji
 z tagiem, z którego zbudowano aplikację. Wynik wraca do wątku Qt sygnałem `update_checked`.
+
+**Start przy logowaniu.** Na macOS `autostart.py` zapisuje agenta
+`~/Library/LaunchAgents/pl.smileyy.usefulbar.plist`, na Windowsie ścieżkę do `.exe` w kluczu
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Bez uprawnień administratora. Przy każdym starcie
+UsefulBar sprawdza, czy zapisana ścieżka wciąż jest aktualna.
 
 **Wolne wtyczki** (`slow = True`) działają w osobnym wątku, więc pasek nie zamarza, gdy czeka na NBP albo pogodę.
 
@@ -267,8 +278,8 @@ git push --tags
 
 ## Odinstalowanie
 
-1. W pasku wpisz `wyjdz` (albo zamknij z ikony w zasobniku / pasku menu).
-2. Usuń `UsefulBar.app` z **Aplikacji** albo plik `UsefulBar-Windows.exe` (i skrót z `shell:startup`, jeśli był).
+1. W menu ikony odznacz **Uruchamiaj przy logowaniu**, potem wpisz w pasku `wyjdz` (albo **Zamknij UsefulBar** w menu).
+2. Usuń `UsefulBar.app` z **Aplikacji** albo plik `UsefulBar-Windows.exe`.
 3. Usuń dane: `~/Library/Application Support/UsefulBar` (macOS) albo `%APPDATA%\UsefulBar` (Windows).
 
 ## Licencja
