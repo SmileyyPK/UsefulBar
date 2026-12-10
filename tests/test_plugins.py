@@ -14,7 +14,7 @@ from usefulbar.context import AppContext
 from usefulbar.hotkey import parse_hotkey
 from usefulbar.plugin_base import Query
 from usefulbar.plugin_manager import PluginManager
-from usefulbar.plugins import calc, currency, dates, timer, units, worldtime
+from usefulbar.plugins import calc, currency, dates, timer, translate, units, worldtime
 from usefulbar.plugins.apps import fuzzy_score
 from usefulbar.plugins.notes import NotesPlugin
 from usefulbar.plugins.password import PasswordPlugin
@@ -251,3 +251,50 @@ def test_worldtime_routed_without_keyword(manager):
     res = manager.search("15:00 nowy jork na pl", slow=False)
     assert res[0].title.startswith("15:00 Nowy Jork = ")
 
+
+# --- tłumacz ----------------------------------------------------------------
+def _fake_mymemory(answers):
+    calls = []
+
+    def fake_get_json(url, params=None, **kw):
+        calls.append(params["langpair"])
+        return answers[params["langpair"]]
+    return fake_get_json, calls
+
+
+def test_translate_split_target():
+    assert translate.split_target("de: good morning") == ("de", "good morning")
+    assert translate.split_target("hello: world") == (None, "hello: world")
+    assert translate.split_target("hello") == (None, "hello")
+
+
+def test_translate_to_polish(ctx, monkeypatch):
+    fake, calls = _fake_mymemory({"autodetect|pl": {
+        "responseStatus": 200, "responseData": {"translatedText": "cześć !",
+                                                "detectedLanguage": "en-GB"}}})
+    monkeypatch.setattr(ctx, "get_json", fake)
+    res = translate.TranslatePlugin(ctx).handle(Query.parse("tl hello"))
+    assert res[0].title == "cześć!" and res[0].copy_text == "cześć!"
+    assert res[0].subtitle.startswith("angielski → polski")
+
+
+def test_translate_polish_goes_to_english(ctx, monkeypatch):
+    fake, calls = _fake_mymemory({
+        "autodetect|pl": {"responseStatus": 403,
+                          "responseDetails": "PLEASE SELECT TWO DISTINCT LANGUAGES"},
+        "pl|en": {"responseStatus": 200, "responseData": {"translatedText": "good morning"}},
+    })
+    monkeypatch.setattr(ctx, "get_json", fake)
+    res = translate.TranslatePlugin(ctx).handle(Query.parse("tl dzień dobry"))
+    assert res[0].title == "good morning" and calls == ["autodetect|pl", "pl|en"]
+
+
+def test_translate_errors(ctx, monkeypatch):
+    def offline(*a, **kw):
+        raise OSError("no network")
+    monkeypatch.setattr(ctx, "get_json", offline)
+    res = translate.TranslatePlugin(ctx).handle(Query.parse("tl hello"))
+    assert res[0].icon == "⚠️" and "internet" in res[0].title
+    fake, _ = _fake_mymemory({"autodetect|pl": {"quotaFinished": True}})
+    monkeypatch.setattr(ctx, "get_json", fake)
+    assert "limit" in translate.TranslatePlugin(ctx).handle(Query.parse("tl hi"))[0].title
