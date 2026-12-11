@@ -13,7 +13,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import requests
 
-from . import platform_utils
+from . import i18n, platform_utils
 from .config import Config
 
 USER_AGENT = "UsefulBar/1.0 (+desktop quick launcher)"
@@ -22,6 +22,7 @@ USER_AGENT = "UsefulBar/1.0 (+desktop quick launcher)"
 class AppContext:
     def __init__(self, config: Config) -> None:
         self.config = config
+        i18n.set_language(config.get("language"))  # English unless the user picked Polish
         self.data_dir: Path = config.data_dir
         self.clipboard_history: List[str] = []
         self._http_cache: Dict[str, Tuple[float, Any]] = {}

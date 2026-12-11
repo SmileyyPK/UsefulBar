@@ -12,7 +12,11 @@ import sys
 from pathlib import Path
 from typing import Any, Dict
 
+from .i18n import t
+
 DEFAULTS: Dict[str, Any] = {
+    # Interface language: "en" (default) or "pl". A config without this key gets English.
+    "language": "en",
     # Skrót globalny. Format: modyfikatory + klawisz, np. "alt+space", "ctrl+shift+k".
     "hotkey": "alt+space",
     "default_city": "Warszawa",
@@ -48,7 +52,7 @@ class Config:
             try:
                 self.values.update(json.loads(self.path.read_text(encoding="utf-8")))
             except (OSError, json.JSONDecodeError) as exc:
-                print(f"Nie udało się wczytać konfiguracji: {exc}")
+                print(t("config.load_error", error=exc))
         else:
             self.save()
 
