@@ -23,6 +23,8 @@ from . import APP_NAME, REPO, __version__, autostart, i18n, platform_utils, upda
 from .config import Config
 from .context import AppContext
 from .hotkey import create_hotkey
+from .hub import HubArgs
+from .hub import parse as parse_hub_args
 from .i18n import plural, t
 from .plugin_base import Result
 from .plugin_manager import PluginManager
@@ -768,6 +770,10 @@ class UsefulBarApp(QObject):
         else:
             self.hotkey_label = pretty_hotkey(self.config.get("hotkey", "alt+space"))
 
+    def open_settings(self) -> None:
+        """Ustawienia UsefulBara to plik config.json: otwieramy go w domyślnym edytorze (menu i SmileyyHub)."""
+        self.context.open_path(str(self.config.path))
+
     # --- język ---------------------------------------------------------------
     def set_language(self, code: str) -> None:
         """Zmienia język od razu: zapis w config.json, nowe menu, odświeżony pasek."""
@@ -790,7 +796,7 @@ class UsefulBarApp(QObject):
         actions = [
             ("show", self.window.show_bar),
             ("help", lambda: (self.window.show_bar(), self.window.set_query("?"))),
-            ("settings", lambda: self.context.open_path(str(self.config.path))),
+            ("settings", self.open_settings),
             ("plugins", lambda: self.context.open_path(str(self.config.data_dir / "plugins"))),
             ("login", self._toggle_login),
             ("language", None),
@@ -968,6 +974,14 @@ def _already_running() -> bool:
     return False
 
 
+def apply_hub_args(args: List[str], config: Config) -> HubArgs:
+    """SmileyyHub uruchamia moduły z --language en|pl (zapisujemy jak wybór w menu) i --settings."""
+    hub = parse_hub_args(args)
+    if hub.language and config.get("language") != hub.language:
+        config.set("language", hub.language)
+    return hub
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     argv = list(sys.argv if argv is None else argv)
     if "--selftest" in argv:
@@ -981,6 +995,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     qapp.setQuitOnLastWindowClosed(False)
 
     config = Config()
+    hub = apply_hub_args(argv[1:], config)  # SmileyyHub: --language zapisuje język, --settings niżej
     i18n.set_language(config.get("language"))  # angielski, chyba że wybrano polski
     if _already_running():
         print(t("console.already_running"))
@@ -1003,4 +1018,6 @@ def main(argv: Optional[List[str]] = None) -> int:
             backend=app.hotkey.name if app.hotkey else t("console.no_backend")))
     if "--show" in argv or app.hotkey is None:
         QTimer.singleShot(300, app.window.show_bar)
+    if hub.settings:
+        QTimer.singleShot(400, app.open_settings)
     return qapp.exec()
