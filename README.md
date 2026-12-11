@@ -67,7 +67,7 @@ notification and a **Download new version** item in the tray menu. The interface
 | 🧮 Calculator | `calc 15% of 240`, `calc 240 + 23%`, `calc 30 of 120`, `2*(3+4)^2` | arithmetic, percentages, VAT, `sqrt`, `fact`, `sin`… Works **without a keyword** too |
 | 💱 Exchange rates | `fx eur`, `fx 100 usd`, `fx 50 eur to gbp` | NBP (National Bank of Poland) average rates and currency conversion |
 | 🌤️ Weather | `weather`, `weather Gdańsk` | weather now and for 3 days (Open-Meteo, no API key) |
-| 🌍 Translate | `tl hello`, `tl dzień dobry`, `tl de: good morning` | translation in the bar via MyMemory (the same service as the [Tłumacz](https://github.com/SmileyyPK/tlumacz) app): foreign language → Polish, Polish → English, `xx:` picks the target language. Enter copies the result |
+| 🌍 Translate | `tl hello`, `tl dzień dobry`, `tl de: good morning` | translation in the bar via MyMemory (the same service as the [Tłumacz](https://github.com/SmileyyPK/Tlumacz) app): foreign language → Polish, Polish → English, `xx:` picks the target language. Enter copies the result |
 | 🕒 Time zones | `time tokyo`, `time`, `15:00 new york to pl`, `3pm london`, `time 9:30 pl to tokyo` | the time in ~45 cities and countries, the difference from yours, converting a time between zones (works **without a keyword** too, offline) |
 | ⏱️ Timer | `timer 10m`, `timer 1h 30m laundry`, `timer 15:45 leave`, `timer` | timers, reminders at a set time, list and cancel |
 | 🍅 Pomodoro | `pomodoro`, `pomodoro 50 10` | a work block, then a break starts automatically |
