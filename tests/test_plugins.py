@@ -9,6 +9,7 @@ from datetime import date
 
 import pytest
 
+from usefulbar import i18n
 from usefulbar.config import Config
 from usefulbar.context import AppContext
 from usefulbar.hotkey import parse_hotkey
@@ -188,7 +189,7 @@ def test_manager_routes_queries(manager):
     # bez słowa kluczowego – kalkulator jako pierwszy, Google na końcu
     res = manager.search("2*21", slow=False)
     assert res[0].title == "42"
-    assert res[-1].title.startswith("Szukaj w Google")
+    assert res[-1].title.startswith("Search Google")
     assert manager.search("5 km na m", slow=False)[0].title == "5 km = 5000 m"
     assert manager.search("yt lofi", slow=False)[0].subtitle.endswith("search_query=lofi")
     # wtyczki sieciowe nie działają w trybie szybkim
@@ -224,6 +225,7 @@ def _fixed_now(iso):
 
 
 def test_worldtime_parse():
+    i18n.set_language("pl")  # polskie nazwy miast
     assert worldtime.parse_conversion("15:00 nowy jork na pl") == (
         15, 0, ("Nowy Jork", "America/New_York"), ("Polska", "Europe/Warsaw"))
     assert worldtime.parse_conversion("3pm londyn")[:3] == (15, 0, ("Londyn", "Europe/London"))
@@ -234,6 +236,7 @@ def test_worldtime_parse():
 
 
 def test_worldtime_conversion(ctx):
+    i18n.set_language("pl")
     plugin = worldtime.WorldTimePlugin(ctx)
     plugin.now = _fixed_now("2026-12-10T12:00:00")
     res = plugin.handle_fallback(Query.parse("15:00 nowy jork na pl"))
@@ -249,7 +252,20 @@ def test_worldtime_conversion(ctx):
 
 def test_worldtime_routed_without_keyword(manager):
     res = manager.search("15:00 nowy jork na pl", slow=False)
+    assert res[0].title.startswith("15:00 New York = ")
+    i18n.set_language("pl")
+    res = manager.search("15:00 nowy jork na pl", slow=False)
     assert res[0].title.startswith("15:00 Nowy Jork = ")
+
+
+def test_worldtime_in_english(ctx):
+    plugin = worldtime.WorldTimePlugin(ctx)
+    plugin.now = _fixed_now("2026-12-10T12:00:00")
+    res = plugin.handle(Query.parse("time 20:00 warsaw to tokyo"))
+    assert res[0].title == "20:00 Poland = 04:00 Tokyo (next day)"
+    res = plugin.handle(Query.parse("time tokyo"))
+    assert res[0].title == "Tokyo: 20:00 (Thursday)"
+    assert res[0].subtitle.startswith("+8 h relative to you")
 
 
 # --- tłumacz ----------------------------------------------------------------
@@ -275,6 +291,9 @@ def test_translate_to_polish(ctx, monkeypatch):
     monkeypatch.setattr(ctx, "get_json", fake)
     res = translate.TranslatePlugin(ctx).handle(Query.parse("tl hello"))
     assert res[0].title == "cześć!" and res[0].copy_text == "cześć!"
+    assert res[0].subtitle.startswith("English → Polish")
+    i18n.set_language("pl")
+    res = translate.TranslatePlugin(ctx).handle(Query.parse("tl hello"))
     assert res[0].subtitle.startswith("angielski → polski")
 
 
@@ -298,3 +317,20 @@ def test_translate_errors(ctx, monkeypatch):
     fake, _ = _fake_mymemory({"autodetect|pl": {"quotaFinished": True}})
     monkeypatch.setattr(ctx, "get_json", fake)
     assert "limit" in translate.TranslatePlugin(ctx).handle(Query.parse("tl hi"))[0].title
+
+
+# --- angielskie aliasy poleceń ---------------------------------------------
+def test_english_aliases(manager):
+    assert manager.search("calc 30 of 120", slow=False)[0].title == "25%"
+    assert manager.search("convert 5 km to m", slow=False)[0].title == "5 km = 5000 m"
+    assert manager.search("2 cups to ml", slow=False)[0].title == "2 cups = 500 ml"
+    assert " left until " in manager.search("days until 2099-01-01", slow=False)[0].title
+    assert manager.search("coin", slow=False)[0].title in ("Heads 🦅", "Tails 🪙")
+    assert manager.search("pick 1 3", slow=False)[0].title in ("1", "2", "3")
+    assert len(manager.search("password 4 words", slow=False)[0].copy_text.split("-")) == 4
+    assert timer.parse_duration("10 minutes tea") == (600, "tea")
+    # polskie słowa kluczowe działają dalej
+    i18n.set_language("pl")
+    assert manager.search("ile do 2099-01-01", slow=False)[0].title.startswith("Zostało")
+    assert manager.search("przelicz 5 km na m", slow=False)[0].title == "5 km = 5000 m"
+    assert manager.search("moneta", slow=False)[0].title in ("Orzeł 🦅", "Reszka 🪙")
