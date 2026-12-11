@@ -162,6 +162,10 @@ Other settings: type `settings` in the bar or open the file yourself:
 
 Restart the app after editing the file (the language doesn't need a restart).
 
+**Started from [SmileyyHub](https://github.com/SmileyyPK/SmileyyHub).** The hub passes `--language en|pl`
+(saved in `config.json` like the tray menu choice) and, for **Open full settings**, `--settings`: UsefulBar
+starts and opens `config.json` in your default editor, the same as **Settings** in the tray menu.
+
 ## Custom plugins
 
 1. Type `plugins` in the bar to open the custom plugins folder.
