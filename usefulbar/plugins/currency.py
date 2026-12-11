@@ -11,6 +11,7 @@ import re
 from datetime import date
 from typing import List, Tuple
 
+from ..i18n import Text, t
 from ..plugin_base import Plugin, Query, Result
 
 NBP_URL = "https://api.nbp.pl/api/exchangerates/rates/a/{code}/"
@@ -31,7 +32,7 @@ _PATTERN = re.compile(
 def parse(args: str, base: str = "PLN") -> Tuple[float, str, str]:
     m = _PATTERN.match(args)
     if not m:
-        raise ValueError("Użyj np.: kurs eur, kurs 100 usd na eur")
+        raise ValueError(t("fx.usage"))
     amount = float((m.group("amount") or "1").replace(",", "."))
     src = ALIASES.get(m.group("src").lower(), m.group("src").upper())
     dst_raw = m.group("dst")
@@ -49,10 +50,10 @@ def fmt(value: float) -> str:
 
 
 class CurrencyPlugin(Plugin):
-    name = "Kursy walut"
-    description = "aktualne kursy średnie NBP"
-    keywords = ["kurs", "waluta", "fx"]
-    examples = ["kurs eur", "kurs 100 usd", "kurs 50 eur na gbp"]
+    name = Text("fx.name")
+    description = Text("fx.desc")
+    keywords = ["kurs", "waluta", "fx", "currency"]
+    examples = Text("fx.examples")
     icon = "💱"
     slow = True
 
@@ -77,18 +78,18 @@ class CurrencyPlugin(Plugin):
         except Exception as exc:
             status = getattr(getattr(exc, "response", None), "status_code", None)
             if status == 404:
-                return self.error(f"NBP nie zna waluty {src if src != 'PLN' else dst}")
-            return self.error("Brak połączenia z NBP – sprawdź internet")
+                return self.error(t("fx.unknown", code=src if src != "PLN" else dst))
+            return self.error(t("fx.offline"))
         value = amount * src_rate / dst_rate
         amount_txt = str(int(amount)) if float(amount).is_integer() else fmt(amount)
         title = f"{amount_txt} {src} = {fmt(value)} {dst}"
-        results = [Result(title=title, subtitle=f"Kurs średni NBP z {day} · Enter kopiuje",
+        results = [Result(title=title, subtitle=t("fx.sub", day=day),
                           icon=self.icon, copy_text=f"{value:.2f}", score=10)]
         if amount == 1 and dst != "PLN" and src != "PLN":
             results.append(Result(title=f"1 {src} = {fmt(src_rate)} PLN", icon=self.icon,
-                                  copy_text=f"{src_rate:.4f}", subtitle="Kurs w złotówkach"))
+                                  copy_text=f"{src_rate:.4f}", subtitle=t("fx.in_pln")))
         results.append(Result(
-            title="Pokaż wykres kursu", subtitle="Otwiera stronę z historią kursu", icon="📈",
+            title=t("fx.chart"), subtitle=t("fx.chart_sub"), icon="📈",
             action=lambda: self.ctx.open_url(
                 f"https://www.google.com/finance/quote/{src}-{dst}"), score=-1))
         return results

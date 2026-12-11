@@ -9,7 +9,7 @@ from typing import Any, Callable, List, Optional
 
 from PySide6.QtCore import (QObject, QPointF, QRectF, QRunnable, QSize, Qt,
                             QThreadPool, QTimer, Signal)
-from PySide6.QtGui import (QAction, QColor, QCursor, QFont, QGuiApplication, QIcon,
+from PySide6.QtGui import (QAction, QActionGroup, QColor, QCursor, QFont, QGuiApplication, QIcon,
                            QFontMetrics, QKeyEvent, QLinearGradient, QPainter, QPainterPath,
                            QPalette, QPen, QPixmap)
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
@@ -19,10 +19,11 @@ from PySide6.QtWidgets import (QApplication, QFrame, QGraphicsDropShadowEffect,
                                QStyledItemDelegate, QStyleOptionViewItem, QSystemTrayIcon,
                                QVBoxLayout, QWidget)
 
-from . import APP_NAME, REPO, __version__, autostart, platform_utils, updates
+from . import APP_NAME, REPO, __version__, autostart, i18n, platform_utils, updates
 from .config import Config
 from .context import AppContext
 from .hotkey import create_hotkey
+from .i18n import plural, t
 from .plugin_base import Result
 from .plugin_manager import PluginManager
 from .theme import COLORS, font, load_fonts
@@ -49,7 +50,7 @@ class QtContext(AppContext):
 
     def copy(self, text: str) -> None:
         QGuiApplication.clipboard().setText(text)
-        self.notify("Skopiowano", text if len(text) < 60 else text[:57] + "…")
+        self.notify(t("notify.copied"), text if len(text) < 60 else text[:57] + "…")
 
     def notify(self, title: str, message: str, alert: bool = False) -> None:
         self.app.notify(title, message, alert)
@@ -97,11 +98,11 @@ class SlowSearch(QRunnable):
 def enter_hint(result: Result) -> str:
     """Podpowiedź na zaznaczonym wierszu: co zrobi Enter (tak samo jak w run_selected)."""
     if result.action is not None:
-        return "↵ uruchom"
+        return t("hint.run")
     if result.copy_text is not None:
-        return "↵ kopiuj"
+        return t("hint.copy")
     if result.complete_to:
-        return "↵ wpisz"
+        return t("hint.insert")
     return ""
 
 
@@ -393,7 +394,7 @@ class SearchWindow(QWidget):
         # u góry: czerwona lupa, duże pole wpisywania i klawisz „esc”
         self.input = SearchInput()
         self.input.setFont(font(21, QFont.Weight.Medium))
-        self.input.setPlaceholderText("Wpisz polecenie…  (? = lista poleceń)")
+        self.input.setPlaceholderText(i18n.t("bar.placeholder"))  # t = kolory motywu
         pal = self.input.palette()
         pal.setColor(QPalette.PlaceholderText, QColor(t["dim"]))
         self.input.setPalette(pal)
@@ -445,6 +446,12 @@ class SearchWindow(QWidget):
         self.input.quick_pick.connect(self.quick_pick)
         self.input.history_prev.connect(self.history_prev)
         self.show_home()
+
+    def retranslate(self) -> None:
+        """Po zmianie języka: nowy podpis pola i odświeżone wyniki."""
+        self.input.setPlaceholderText(t("bar.placeholder"))
+        self.run_fast_search()
+        self.run_slow_search()
 
     # --- pokazywanie / chowanie -----------------------------------------
     def toggle(self) -> None:
@@ -506,7 +513,7 @@ class SearchWindow(QWidget):
         results = manager.search(text, slow=False) + manager.keyword_completions(text)
         self._fast_results = results
         slow_pending = any(p.slow for p in manager.keyword_plugins(_query(text)))
-        self.set_results(results, "Ładowanie…" if slow_pending else "")
+        self.set_results(results, t("bar.loading") if slow_pending else "")
 
     def run_slow_search(self) -> None:
         text = self.input.text()
@@ -527,22 +534,18 @@ class SearchWindow(QWidget):
     def show_home(self) -> None:
         items: List[Result] = []
         for cmd in self.app.context.history[:5]:
-            items.append(Result(title=cmd, subtitle="Ostatnio używane · Enter wstawia",
+            items.append(Result(title=cmd, subtitle=t("home.recent"),
                                 icon="🕘", complete_to=cmd, hide_after=False))
-        tips = [("?", "Pomoc – wszystkie polecenia"), ("calc 15% z 240", "Kalkulator"),
-                ("kurs eur", "Kurs euro (NBP)"), ("pogoda", "Pogoda"),
-                ("timer 10m", "Minutnik"), ("yt lofi", "Szukaj na YouTube")]
-        for cmd, desc in tips:
+        for cmd, desc in t("home.tips"):
             if len(items) >= self.app.config.get("max_results", 8):
                 break
-            items.append(Result(title=cmd, subtitle=f"{desc} · Tab wstawia", icon="💡",
+            items.append(Result(title=cmd, subtitle=t("home.tip", desc=desc), icon="💡",
                                 complete_to=cmd + ("" if cmd == "?" else " "), hide_after=False))
         # [klawisz] = klawisz w ramce w stopce; komunikat o nieaktywnym skrócie to zwykły tekst
         hotkey = self.app.hotkey_label
         if getattr(self.app, "hotkey", True) is not None:
             hotkey = f"[{hotkey}]"
-        self.set_results(items, f"{hotkey} · [↑][↓] wybór · [↵] uruchom · "
-                                "[Tab] uzupełnij · [Esc] zamknij")
+        self.set_results(items, t("home.footer", hotkey=hotkey))
 
     def set_results(self, results: List[Result], status: str) -> None:
         limit = int(self.app.config.get("max_results", 8))
@@ -553,7 +556,7 @@ class SearchWindow(QWidget):
             self.list.addItem(item)
         if self.list.count():
             self.list.setCurrentRow(0)
-        self.status.setText(status or f"{results_label(len(results))} · [↵] uruchom · [Tab] uzupełnij")
+        self.status.setText(status or t("status.footer", results=results_label(len(results))))
         self.adjust_height()
 
     def adjust_height(self) -> None:
@@ -613,7 +616,7 @@ class SearchWindow(QWidget):
             elif result.copy_text is not None:
                 self.app.context.copy(result.copy_text)
         except Exception as exc:
-            self.app.notify("Błąd", str(exc), alert=False)
+            self.app.notify(t("error.title"), str(exc), alert=False)
         self.app.add_history(query)
         if result.hide_after:
             self.input.clear()
@@ -626,9 +629,9 @@ def _query(text: str):
 
 # --------------------------------------------------------------------------- aplikacja
 def pretty_hotkey(hotkey: str) -> str:
-    """"alt+space" -> "⌥ Spacja" (macOS) albo "Alt+Spacja" (Windows)."""
+    """"alt+space" -> "⌥Space" (macOS) albo "Alt+Space" (Windows); po polsku "Spacja"."""
     mac = {"alt": "⌥", "option": "⌥", "cmd": "⌘", "command": "⌘", "ctrl": "⌃", "shift": "⇧"}
-    names = {"space": "Spacja", "spacja": "Spacja"}
+    names = {"space": t("key.space"), "spacja": t("key.space")}
     parts = []
     for p in hotkey.lower().split("+"):
         if platform_utils.IS_MAC and p in mac:
@@ -699,12 +702,8 @@ def message_box_style() -> str:
 
 
 def results_label(n: int) -> str:
-    """„1 wynik”, „3 wyniki”, „14 wyników” – polska odmiana liczebnika."""
-    if n == 1:
-        return "1 wynik"
-    if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
-        return f"{n} wyniki"
-    return f"{n} wyników"
+    """„1 result”, „3 results”; po polsku „1 wynik”, „3 wyniki”, „14 wyników”."""
+    return plural("results", n)
 
 
 UPDATE_EVERY_MS = 24 * 60 * 60 * 1000  # UsefulBar działa w tle całymi dniami — sprawdzamy raz na dobę
@@ -723,14 +722,23 @@ class UsefulBarApp(QObject):
         self.manager = PluginManager(self.context)
         self.context.manager = self.manager
         self.manager.load_all()
-        self.hotkey_label = pretty_hotkey(self.config.get("hotkey", "alt+space"))
         self._alerts: List[QMessageBox] = []  # otwarte okienka „Czas minął!” (bez referencji Qt by je usunął)
         self.update_release: Optional[updates.Release] = None
         self._update_announced = ""
 
+        self.hotkey = None
+        self.hotkey_label = ""
+        self.hotkey_pressed.connect(self._on_hotkey)  # bezpieczne między wątkami
+        self.hotkey, errors = create_hotkey(self.config.get("hotkey", "alt+space"),
+                                            self.hotkey_pressed.emit)
+        self._update_hotkey_label()
+        if self.hotkey is None:
+            print(t("console.hotkey_failed") + "\n  " + "\n  ".join(errors), file=sys.stderr)
+
         self.window = SearchWindow(self)
         self.tray = QSystemTrayIcon(make_tray_icon(), self)
         self.tray.setToolTip("UsefulBar")
+        self._menu: Optional[QMenu] = None
         self._build_tray_menu()
         self.tray.show()
         self.tray.activated.connect(self._on_tray_activated)
@@ -742,13 +750,6 @@ class UsefulBarApp(QObject):
             QTimer.singleShot(5000, self.check_updates)
             self.update_timer.start()
 
-        self.hotkey_pressed.connect(self.window.toggle)  # bezpieczne między wątkami
-        self.hotkey, errors = create_hotkey(self.config.get("hotkey", "alt+space"),
-                                            self.hotkey_pressed.emit)
-        if self.hotkey is None:
-            self.hotkey_label = "Skrót nieaktywny – kliknij ikonę w zasobniku"
-            print("Nie udało się zarejestrować skrótu:\n  " + "\n  ".join(errors), file=sys.stderr)
-
         self._last_clip = QGuiApplication.clipboard().text()
         self.clip_timer = QTimer(self, interval=800)
         self.clip_timer.timeout.connect(self._poll_clipboard)
@@ -756,7 +757,26 @@ class UsefulBarApp(QObject):
 
         self.manager.start()
         for err in self.manager.load_errors:
-            print("Błąd wtyczki:", err, file=sys.stderr)
+            print(t("console.plugin_error"), err, file=sys.stderr)
+
+    def _on_hotkey(self) -> None:
+        self.window.toggle()
+
+    def _update_hotkey_label(self) -> None:
+        if self.hotkey is None:
+            self.hotkey_label = t("hotkey.inactive")
+        else:
+            self.hotkey_label = pretty_hotkey(self.config.get("hotkey", "alt+space"))
+
+    # --- język ---------------------------------------------------------------
+    def set_language(self, code: str) -> None:
+        """Zmienia język od razu: zapis w config.json, nowe menu, odświeżony pasek."""
+        code = i18n.set_language(code)
+        if self.config.get("language") != code:
+            self.config.set("language", code)
+        self._update_hotkey_label()
+        self._build_tray_menu()
+        self.window.retranslate()
 
     # --- tray ----------------------------------------------------------------
     def _build_tray_menu(self) -> None:
@@ -768,39 +788,64 @@ class UsefulBarApp(QObject):
                             | Qt.NoDropShadowWindowHint)
         menu.setAttribute(Qt.WA_TranslucentBackground)
         actions = [
-            ("Pokaż pasek", self.window.show_bar),
-            ("Pomoc (lista poleceń)", lambda: (self.window.show_bar(), self.window.set_query("?"))),
-            ("Ustawienia…", lambda: self.context.open_path(str(self.config.path))),
-            ("Folder wtyczek…", lambda: self.context.open_path(str(self.config.data_dir / "plugins"))),
+            ("show", self.window.show_bar),
+            ("help", lambda: (self.window.show_bar(), self.window.set_query("?"))),
+            ("settings", lambda: self.context.open_path(str(self.config.path))),
+            ("plugins", lambda: self.context.open_path(str(self.config.data_dir / "plugins"))),
             ("login", self._toggle_login),
+            ("language", None),
             (None, None),
             ("update", self._on_update_action),
-            ("Zamknij UsefulBar", self.quit),
+            ("quit", self.quit),
         ]
-        for label, slot in actions:
-            if label is None:
+        for name, slot in actions:
+            if name is None:
                 menu.addSeparator()
                 continue
-            act = QAction(label, menu)
+            if name == "language":
+                menu.addMenu(self._language_menu(menu))
+                continue
+            act = QAction(t(f"tray.{name}") if name != "update" else "", menu)
             act.triggered.connect(slot)
             menu.addAction(act)
-            if label == "update":
+            if name == "update":
                 self.update_action = act
-            if label == "login":
-                act.setText("Uruchamiaj przy logowaniu")
+            if name == "login":
                 act.setCheckable(True)
                 act.setChecked(autostart.is_enabled())
                 act.setEnabled(autostart.available())  # Windows: tylko wersja .exe
                 self.login_action = act
         self._refresh_update_action()
-        self._menu = menu  # referencja, żeby menu nie zniknęło
+        old, self._menu = self._menu, menu  # referencja, żeby menu nie zniknęło
         self.tray.setContextMenu(menu)
+        if old is not None:
+            old.deleteLater()
+
+    def _language_menu(self, parent: QMenu) -> QMenu:
+        """Podmenu „Language / Język”: English albo Polski (zaznaczony bieżący)."""
+        sub = QMenu(t("tray.language"), parent)
+        sub.setFont(font(13))
+        sub.setStyleSheet(menu_style())
+        sub.setWindowFlags(sub.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        sub.setAttribute(Qt.WA_TranslucentBackground)
+        group = QActionGroup(sub)
+        group.setExclusive(True)
+        for code, label in i18n.LANGUAGE_NAMES.items():
+            act = QAction(label, sub)
+            act.setCheckable(True)
+            act.setChecked(code == i18n.get_language())
+            # zmiana po powrocie do pętli zdarzeń: menu jest wtedy już zamknięte i można je podmienić
+            act.triggered.connect(lambda _=False, c=code: QTimer.singleShot(0, lambda: self.set_language(c)))
+            group.addAction(act)
+            sub.addAction(act)
+        self.language_actions = group
+        return sub
 
     def _toggle_login(self) -> None:
         try:
             autostart.set_enabled(self.login_action.isChecked())
         except OSError as exc:
-            self.notify("UsefulBar", f"Nie udało się zmienić startu przy logowaniu: {exc.strerror or exc}")
+            self.notify("UsefulBar", t("login.error", error=exc.strerror or exc))
         self.login_action.setChecked(autostart.is_enabled())
 
     def _on_tray_activated(self, reason) -> None:
@@ -818,23 +863,23 @@ class UsefulBarApp(QObject):
             self._refresh_update_action()
             if manual or found.version != self._update_announced:
                 self._update_announced = found.version
-                self.notify(f"Nowa wersja UsefulBar {found.version}",
-                            "Kliknij, żeby pobrać (albo wybierz „Pobierz nową wersję” w menu).")
+                self.notify(t("update.available_title", version=found.version),
+                            t("update.available_text"))
         elif manual:
             self._refresh_update_action()
-            self.notify("UsefulBar", error or f"Masz najnowszą wersję ({__version__}).")
+            self.notify("UsefulBar", error or t("update.latest", version=__version__))
 
     def _refresh_update_action(self) -> None:
         if self.update_release:
-            self.update_action.setText(f"Pobierz nową wersję {self.update_release.version}…")
+            self.update_action.setText(t("tray.update_download", version=self.update_release.version))
         else:
-            self.update_action.setText(f"Sprawdź aktualizacje (v{__version__})…")
+            self.update_action.setText(t("tray.update_check", version=__version__))
 
     def _on_update_action(self) -> None:
         if self.update_release:
             self._download_update()
         else:
-            self.update_action.setText("Sprawdzam aktualizacje…")
+            self.update_action.setText(t("tray.update_checking"))
             self.check_updates(manual=True)
 
     def _on_message_clicked(self) -> None:
@@ -935,25 +980,27 @@ def main(argv: Optional[List[str]] = None) -> int:
     qapp.setApplicationVersion(__version__)
     qapp.setQuitOnLastWindowClosed(False)
 
+    config = Config()
+    i18n.set_language(config.get("language"))  # angielski, chyba że wybrano polski
     if _already_running():
-        print("UsefulBar już działa – pokazuję pasek.")
+        print(t("console.already_running"))
         return 0
 
     # Czcionki strony (Space Grotesk + JetBrains Mono); gdy się nie wczytają – systemowe.
     if not load_fonts():
-        print("Nie udało się wczytać czcionek – używam systemowych.", file=sys.stderr)
+        print(t("console.fonts_failed"), file=sys.stderr)
     qapp.setFont(font(13))
     platform_utils.prepare_background_app()
     autostart.refresh()  # aplikację przeniesiono? poprawiamy ścieżkę w autostarcie
-    app = UsefulBarApp(qapp, Config())
+    app = UsefulBarApp(qapp, config)
 
     server = QLocalServer()
     QLocalServer.removeServer(SERVER_NAME)
     server.listen(SERVER_NAME)
     server.newConnection.connect(lambda: (server.nextPendingConnection(), app.window.show_bar()))
 
-    print(f"UsefulBar {__version__} działa. Skrót: {app.config.get('hotkey')} "
-          f"(backend: {app.hotkey.name if app.hotkey else 'brak'})")
+    print(t("console.running", version=__version__, hotkey=app.config.get("hotkey"),
+            backend=app.hotkey.name if app.hotkey else t("console.no_backend")))
     if "--show" in argv or app.hotkey is None:
         QTimer.singleShot(300, app.window.show_bar)
     return qapp.exec()

@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import List
 
 from .context import AppContext
+from .i18n import t
 from .plugin_base import Plugin, PluginInfo, Query, Result
 
 
@@ -117,5 +118,5 @@ class PluginManager:
         try:
             return list(fn(query) or [])
         except Exception as exc:  # wtyczka nie może wywrócić aplikacji
-            return [Result(title=f"Błąd wtyczki {plugin.name}: {exc}",
-                           subtitle="Szczegóły w konsoli", icon="⚠️", score=-5)]
+            return [Result(title=t("plugin.error", name=plugin.name, error=exc),
+                           subtitle=t("plugin.error_sub"), icon="⚠️", score=-5)]

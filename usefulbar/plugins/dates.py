@@ -1,4 +1,4 @@
-"""Daty i odliczanie: `ile do 24.12`, `data`, `data +30`, `tydzień`.
+"""Daty i odliczanie: `ile do 24.12` / `days until 24.12`, `data` / `date`, `data +30`.
 
   ile do 24.12         -> ile dni zostało (np. do świąt)
   ile do 2027-06-25    -> pełna data
@@ -11,26 +11,31 @@ import re
 from datetime import date, timedelta
 from typing import List, Optional
 
+from ..i18n import Text, t
 from ..plugin_base import Plugin, Query, Result
-
-DAYS = ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"]
-MONTHS = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca",
-          "sierpnia", "września", "października", "listopada", "grudnia"]
 
 NAMED = {
     "święta": (12, 24), "swieta": (12, 24), "wigilia": (12, 24),
     "sylwester": (12, 31), "nowy rok": (1, 1), "walentynki": (2, 14),
     "dzień nauczyciela": (10, 14), "dzien nauczyciela": (10, 14),
+    "christmas": (12, 24), "christmas eve": (12, 24), "new year's eve": (12, 31),
+    "new year": (1, 1), "valentine's day": (2, 14), "valentines": (2, 14),
 }
 
 
-def pl_date(d: date) -> str:
-    return f"{DAYS[d.weekday()]}, {d.day} {MONTHS[d.month - 1]} {d.year}"
+def _parts(d: date) -> dict:
+    return {"weekday": t("dates.weekdays")[d.weekday()], "day": d.day,
+            "month": t("dates.months")[d.month - 1], "year": d.year}
 
 
-def pl_date_short(d: date) -> str:
-    """"24 grudnia 2026 (czwartek)" – pasuje po słowach "do" / "od"."""
-    return f"{d.day} {MONTHS[d.month - 1]} {d.year} ({DAYS[d.weekday()]})"
+def full_date(d: date) -> str:
+    """"Thursday, 24 December 2026" / "czwartek, 24 grudnia 2026"."""
+    return t("dates.full", **_parts(d))
+
+
+def short_date(d: date) -> str:
+    """"24 December 2026 (Thursday)" / "24 grudnia 2026 (czwartek)"."""
+    return t("dates.short", **_parts(d))
 
 
 def parse_date(text: str, today: Optional[date] = None) -> Optional[date]:
@@ -58,53 +63,55 @@ def parse_date(text: str, today: Optional[date] = None) -> Optional[date]:
 def plural_days(n: int) -> str:
     n = abs(n)
     if n == 1:
-        return "dzień"
-    return "dni"
+        return t("dates.day_one")
+    return t("dates.day_many")
 
 
 class DatesPlugin(Plugin):
-    name = "Daty"
-    description = "dzisiejsza data, odliczanie dni"
-    keywords = ["ile", "data", "dzis", "dziś", "kalendarz"]
-    examples = ["ile do 24.12", "ile do święta", "data", "data +100"]
+    name = Text("dates.name")
+    description = Text("dates.desc")
+    keywords = ["ile", "data", "dzis", "dziś", "kalendarz", "days", "date", "today"]
+    examples = Text("dates.examples")
     icon = "📅"
 
     def handle(self, query: Query) -> List[Result]:
         today = date.today()
         args = query.args.strip()
-        if query.keyword == "ile":
-            target_text = re.sub(r"^(dni\s+)?do\s+", "", args, flags=re.IGNORECASE)
+        if query.keyword in ("ile", "days"):
+            target_text = re.sub(r"^(?:(?:dni|days)\s+)?(?:do|until|to)\s+", "", args,
+                                 flags=re.IGNORECASE)
             if not target_text:
                 return self.usage()
             try:
                 target = parse_date(target_text, today)
             except ValueError:
-                return self.error("Taka data nie istnieje")
+                return self.error(t("dates.err.no_such"))
             if not target:
-                return self.error("Podaj datę, np. 24.12 albo 2027-06-25")
+                return self.error(t("dates.err.give"))
             diff = (target - today).days
             weeks, days = divmod(abs(diff), 7)
             if diff > 0:
-                title = f"Zostało {diff} {plural_days(diff)} do {pl_date_short(target)}"
+                title = t("dates.left", n=diff, days=plural_days(diff), date=short_date(target))
             elif diff < 0:
-                title = f"Minęło {-diff} {plural_days(diff)} od {pl_date_short(target)}"
+                title = t("dates.ago", n=-diff, days=plural_days(diff), date=short_date(target))
             else:
-                title = "To dzisiaj! 🎉"
-            return [Result(title=title, subtitle=f"To {weeks} tyg. i {days} dni · Enter kopiuje liczbę dni",
+                title = t("dates.today")
+            return [Result(title=title, subtitle=t("dates.weeks_sub", weeks=weeks, days=days),
                            icon=self.icon, copy_text=str(abs(diff)), score=10)]
 
-        m = re.fullmatch(r"([+-])\s*(\d+)\s*(?:d|dni)?", args)
+        m = re.fullmatch(r"([+-])\s*(\d+)\s*(?:d|dni|days?)?", args)
         if m:
             delta = int(m.group(2)) * (1 if m.group(1) == "+" else -1)
             d = today + timedelta(days=delta)
-            return [Result(title=pl_date(d), subtitle=f"{'Za' if delta > 0 else 'Przed'} {abs(delta)} dni",
+            return [Result(title=full_date(d),
+                           subtitle=t("dates.in" if delta > 0 else "dates.before", n=abs(delta)),
                            icon=self.icon, copy_text=d.isoformat(), score=10)]
         iso_week = today.isocalendar()[1]
         day_of_year = today.timetuple().tm_yday
         return [
-            Result(title=pl_date(today), subtitle="Enter kopiuje datę (RRRR-MM-DD)",
+            Result(title=full_date(today), subtitle=t("dates.copy_sub"),
                    icon=self.icon, copy_text=today.isoformat(), score=10),
-            Result(title=f"Tydzień {iso_week}. · dzień {day_of_year}. roku",
-                   subtitle=f"Do końca roku: {(date(today.year, 12, 31) - today).days} dni",
+            Result(title=t("dates.week", week=iso_week, day=day_of_year),
+                   subtitle=t("dates.year_left", n=(date(today.year, 12, 31) - today).days),
                    icon="🗓️", copy_text=str(iso_week), score=9),
         ]

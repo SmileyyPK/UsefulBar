@@ -15,15 +15,19 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
+from ..i18n import Text, t
 from ..plugin_base import Plugin, Query, Result
 
 _UNIT_SECONDS = {
     "s": 1, "sek": 1, "sec": 1, "sekund": 1, "sekundy": 1,
+    "secs": 1, "second": 1, "seconds": 1,
     "m": 60, "min": 60, "minut": 60, "minuty": 60, "minuta": 60,
+    "mins": 60, "minute": 60, "minutes": 60,
     "h": 3600, "godz": 3600, "godzin": 3600, "godziny": 3600, "godzina": 3600,
+    "hr": 3600, "hrs": 3600, "hour": 3600, "hours": 3600,
 }
 _PART = re.compile(r"(\d+(?:[.,]\d+)?)\s*([a-z]+)?", re.IGNORECASE)
-_CLOCK = re.compile(r"^(?:o\s+)?(\d{1,2})[:.](\d{2})\b\s*(.*)$")
+_CLOCK = re.compile(r"^(?:(?:o|at)\s+)?(\d{1,2})[:.](\d{2})\b\s*(.*)$")
 
 
 def parse_duration(text: str) -> Tuple[Optional[int], str]:
@@ -87,10 +91,10 @@ class ActiveTimer:
 
 
 class TimerPlugin(Plugin):
-    name = "Minutnik"
-    description = "minutniki, przypomnienia, pomodoro"
-    keywords = ["timer", "minutnik", "przypomnij", "pomodoro"]
-    examples = ["timer 10m", "timer 1h 30m pranie", "timer 15:45 wyjście", "pomodoro"]
+    name = Text("timer.name")
+    description = Text("timer.desc")
+    keywords = ["timer", "minutnik", "przypomnij", "pomodoro", "remind"]
+    examples = Text("timer.examples")
     icon = "⏱️"
 
     def __init__(self, ctx) -> None:
@@ -104,62 +108,63 @@ class TimerPlugin(Plugin):
 
         def fire() -> None:
             self.timers.pop(timer.id, None)
-            self.ctx.notify("⏰ Czas minął!", label or "Minutnik zakończony", alert=True)
+            self.ctx.notify(t("timer.done_title"), label or t("timer.done"), alert=True)
             if on_done:
                 on_done()
 
         timer.handle = self.ctx.schedule(seconds, fire)
         self.timers[timer.id] = timer
-        self.ctx.notify("Minutnik ustawiony",
-                        f"{label or 'Minutnik'} – za {human(seconds)}")
+        self.ctx.notify(t("timer.set_title"),
+                        t("timer.set", label=label or t("timer.default_label"), time=human(seconds)))
         return timer
 
     def cancel_timer(self, timer_id: int) -> None:
         timer = self.timers.pop(timer_id, None)
         if timer:
             self.ctx.cancel(timer.handle)
-            self.ctx.notify("Minutnik anulowany", timer.label or "")
+            self.ctx.notify(t("timer.cancelled"), timer.label or "")
 
     def start_pomodoro(self, work_min: int = 25, break_min: int = 5) -> None:
         def start_break() -> None:
-            self.start_timer(break_min * 60, f"🍅 Koniec przerwy – wracamy do pracy!")
-        self.start_timer(work_min * 60, f"🍅 Pomodoro: czas na {break_min}-minutową przerwę!",
+            self.start_timer(break_min * 60, t("timer.pomo_back"))
+        self.start_timer(work_min * 60, t("timer.pomo_break", n=break_min),
                          on_done=start_break)
 
     # --- wyniki ------------------------------------------------------------
     def list_active(self) -> List[Result]:
         if not self.timers:
-            return [Result(title="Brak aktywnych minutników",
-                           subtitle="Wpisz np. „timer 10m herbata”", icon=self.icon,
+            return [Result(title=t("timer.none"),
+                           subtitle=t("timer.none_sub"), icon=self.icon,
                            complete_to="timer ", hide_after=False)]
         now = time.time()
         return [Result(
-            title=f"{t.label or 'Minutnik'} – zostało {human(t.ends_at - now)}",
-            subtitle="Enter = anuluj ten minutnik", icon="⏳",
-            action=lambda tid=t.id: self.cancel_timer(tid))
-            for t in sorted(self.timers.values(), key=lambda t: t.ends_at)]
+            title=t("timer.left", label=tm.label or t("timer.default_label"),
+                    time=human(tm.ends_at - now)),
+            subtitle=t("timer.cancel_sub"), icon="⏳",
+            action=lambda tid=tm.id: self.cancel_timer(tid))
+            for tm in sorted(self.timers.values(), key=lambda tm: tm.ends_at)]
 
     def handle(self, query: Query) -> List[Result]:
         if query.keyword == "pomodoro":
             parts = [int(p) for p in query.args.split() if p.isdigit()]
             work = parts[0] if parts else 25
             brk = parts[1] if len(parts) > 1 else 5
-            return [Result(title=f"Start Pomodoro: {work} min pracy + {brk} min przerwy",
-                           subtitle="Technika Pomodoro pomaga się skupić – Enter, aby zacząć",
+            return [Result(title=t("timer.pomo", work=work, brk=brk),
+                           subtitle=t("timer.pomo_sub"),
                            icon="🍅", action=lambda: self.start_pomodoro(work, brk), score=10)]
         args = query.args.strip()
         if not args or args in ("lista", "list"):
             return self.list_active()
-        if args in ("stop", "anuluj", "wszystkie stop"):
-            return [Result(title=f"Anuluj wszystkie minutniki ({len(self.timers)})",
+        if args in ("stop", "anuluj", "wszystkie stop", "cancel", "stop all"):
+            return [Result(title=t("timer.cancel_all", n=len(self.timers)),
                            icon="🛑", action=lambda: [self.cancel_timer(i) for i in list(self.timers)])]
         seconds, label = parse_duration(args)
         if not seconds:
-            return self.error("Nie rozumiem czasu – spróbuj „timer 10m” albo „timer 15:30”")
+            return self.error(t("timer.err.parse"))
         if seconds > 7 * 24 * 3600:
-            return self.error("Maksymalnie 7 dni")
+            return self.error(t("timer.err.max"))
         end = datetime.now() + timedelta(seconds=seconds)
         return [Result(
-            title=f"Minutnik: {human(seconds)}" + (f" – {label}" if label else ""),
-            subtitle=f"Zadzwoni o {end:%H:%M:%S} · Enter, aby uruchomić",
+            title=t("timer.title", time=human(seconds)) + (f" – {label}" if label else ""),
+            subtitle=t("timer.sub", time=f"{end:%H:%M:%S}"),
             icon=self.icon, action=lambda: self.start_timer(seconds, label), score=10)]

@@ -14,17 +14,19 @@ import re
 from typing import Callable, List, Optional, Tuple
 from urllib.parse import quote_plus
 
+from ..i18n import Text, t
 from ..plugin_base import Plugin, Query, Result
 
 API_URL = "https://api.mymemory.translated.net/get"
 MAX_CHARS = 500  # tyle przyjmuje MyMemory w jednym zapytaniu
 
-LANGUAGES = {
-    "pl": "polski", "en": "angielski", "de": "niemiecki", "es": "hiszpański",
-    "fr": "francuski", "it": "włoski", "uk": "ukraiński", "cs": "czeski",
-    "pt": "portugalski", "nl": "niderlandzki", "sv": "szwedzki", "ru": "rosyjski",
-    "ja": "japoński", "zh": "chiński", "ko": "koreański", "tr": "turecki",
-}
+# Obsługiwane kody języków docelowych; nazwy są w i18n.py (klucze "lang.<kod>").
+LANGUAGES = ("pl", "en", "de", "es", "fr", "it", "uk", "cs", "pt", "nl", "sv", "ru",
+             "ja", "zh", "ko", "tr")
+
+
+def language_name(code: str) -> str:
+    return t(f"lang.{code}") if code in LANGUAGES else code
 
 _TARGET = re.compile(r"^(?P<lang>[a-z]{2})\s*:\s*(?P<text>.+)$", re.IGNORECASE | re.DOTALL)
 
@@ -57,16 +59,16 @@ def request(get_json: Callable, text: str, source: str, target: str) -> dict:
         data = get_json(API_URL, {"q": text, "langpair": f"{source}|{target}"},
                         cache_seconds=24 * 3600, timeout=8.0)
     except ValueError as exc:
-        raise TranslationError("Serwis tłumaczeń zwrócił dziwną odpowiedź") from exc
+        raise TranslationError(t("tl.err.odd")) from exc
     except Exception as exc:
-        raise TranslationError("Brak połączenia z serwisem tłumaczeń – sprawdź internet") from exc
+        raise TranslationError(t("tl.err.offline")) from exc
     if data.get("quotaFinished"):
-        raise TranslationError("Wyczerpano dzienny limit darmowych tłumaczeń – spróbuj jutro")
+        raise TranslationError(t("tl.err.quota"))
     details = str(data.get("responseDetails") or "")
     if "DISTINCT LANGUAGES" in details.upper():
         raise SameLanguage(details)
     if int(data.get("responseStatus", 0)) != 200:
-        raise TranslationError(details or "Serwis tłumaczeń odmówił")
+        raise TranslationError(details or t("tl.err.refused"))
     return data["responseData"]
 
 
@@ -92,10 +94,10 @@ def translate(get_json: Callable, text: str, target: str = "pl",
 
 
 class TranslatePlugin(Plugin):
-    name = "Tłumacz"
-    description = "tłumaczenie tekstu (MyMemory), obcy → PL, PL → EN"
+    name = Text("tl.name")
+    description = Text("tl.desc")
     keywords = ["tl", "tł"]
-    examples = ["tl hello", "tl dzień dobry", "tl de: good morning"]
+    examples = Text("tl.examples")
     icon = "🌍"
     slow = True
 
@@ -109,13 +111,13 @@ class TranslatePlugin(Plugin):
         except TranslationError as exc:
             return self.error(str(exc))
         if not out:
-            return self.error("Serwis tłumaczeń nie zwrócił wyniku")
-        src_name = LANGUAGES.get(source, source)
-        dst_name = LANGUAGES.get(dest, dest)
+            return self.error(t("tl.err.empty"))
+        src_name = language_name(source)
+        dst_name = language_name(dest)
         return [
-            Result(title=out, subtitle=f"{src_name} → {dst_name} · Enter kopiuje tłumaczenie",
+            Result(title=out, subtitle=t("tl.sub", src=src_name, dst=dst_name),
                    icon=self.icon, copy_text=out, score=10),
-            Result(title="Otwórz w Tłumaczu Google", subtitle="Więcej wariantów i wymowa",
+            Result(title=t("tl.google"), subtitle=t("tl.google_sub"),
                    icon="🔗", score=-1,
                    action=lambda: self.ctx.open_url(
                        f"https://translate.google.com/?sl=auto&tl={dest}&text={quote_plus(text)}")),

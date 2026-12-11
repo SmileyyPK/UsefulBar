@@ -10,6 +10,7 @@ import secrets
 import string
 from typing import List
 
+from ..i18n import Text, t
 from ..plugin_base import Plugin, Query, Result
 
 # Krótka lista słów do haseł-zdań (łatwych do zapamiętania).
@@ -29,12 +30,12 @@ SYMBOLS = "!@#$%^&*-_=+?"
 
 def strength(bits: float) -> str:
     if bits < 40:
-        return "słabe"
+        return t("pw.weak")
     if bits < 60:
-        return "średnie"
+        return t("pw.medium")
     if bits < 80:
-        return "silne"
-    return "bardzo silne"
+        return t("pw.strong")
+    return t("pw.very_strong")
 
 
 def random_password(length: int) -> str:
@@ -53,31 +54,30 @@ def passphrase(words: int) -> str:
 
 
 class PasswordPlugin(Plugin):
-    name = "Generator haseł"
-    description = "bezpieczne hasła i hasła-zdania"
+    name = Text("pw.name")
+    description = Text("pw.desc")
     keywords = ["haslo", "hasło", "password", "pass"]
-    examples = ["haslo", "haslo 24", "haslo 4 slowa"]
+    examples = Text("pw.examples")
     icon = "🔑"
 
     def handle(self, query: Query) -> List[Result]:
         args = query.args.lower().split()
         n = next((int(a) for a in args if a.isdigit()), 0)
         results: List[Result] = []
-        if any(a.startswith("s") for a in args if not a.isdigit()):  # "slowa"/"słowa"
+        if any(a.startswith(("s", "w")) for a in args if not a.isdigit()):  # "slowa"/"słowa"/"words"
             count = min(max(n or 4, 3), 10)
             for _ in range(3):
                 pwd = passphrase(count)
                 bits = count * math.log2(len(WORDS)) + math.log2(100)
-                results.append(Result(title=pwd, subtitle=f"Hasło-zdanie, {strength(bits)} · Enter kopiuje",
+                results.append(Result(title=pwd, subtitle=t("pw.phrase_sub", strength=strength(bits)),
                                       icon=self.icon, copy_text=pwd))
             return results
         length = min(max(n or 16, 6), 128)
         bits = length * math.log2(len(string.ascii_letters + string.digits + SYMBOLS))
         for _ in range(3):
             pwd = random_password(length)
-            results.append(Result(title=pwd, subtitle=f"{length} znaków, {strength(bits)} · Enter kopiuje",
+            results.append(Result(title=pwd, subtitle=t("pw.sub", length=length, strength=strength(bits)),
                                   icon=self.icon, copy_text=pwd))
-        results.append(Result(title="Wskazówka: nie używaj tego samego hasła w wielu miejscach",
-                              subtitle="Najlepiej przechowuj hasła w menedżerze haseł",
+        results.append(Result(title=t("pw.tip"), subtitle=t("pw.tip_sub"),
                               icon="💡", hide_after=False, score=-5))
         return results

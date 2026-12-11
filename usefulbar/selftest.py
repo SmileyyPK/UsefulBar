@@ -1,4 +1,4 @@
-"""Szybki test bez okna: `python -m usefulbar --selftest`.
+"""Szybki test bez okna: `python -m usefulbar --selftest` (wypisuje po angielsku).
 
 Sprawdza, czy wszystkie wtyczki się ładują i odpowiadają. Używa go też CI,
 żeby upewnić się, że spakowana aplikacja (.app / .exe) ma wszystkie moduły.
@@ -14,6 +14,7 @@ def selftest() -> int:
     from .config import Config
     from .context import AppContext
     from .hotkey import parse_hotkey
+    from .i18n import STRINGS
     from .plugin_manager import PluginManager
     from .theme import FONTS_DIR
 
@@ -32,18 +33,19 @@ def selftest() -> int:
     manager.load_all()
 
     checks = {
-        "wtyczki załadowane bez błędów": not manager.load_errors,
-        "co najmniej 12 wtyczek": len(manager.plugins) >= 12,
-        "kalkulator": manager.search("calc 15% z 240", slow=False)[0].title == "36",
-        "jednostki": manager.search("5 km na m", slow=False)[0].title == "5 km = 5000 m",
-        "strefy czasowe": manager.search("15:00 nowy jork na pl", slow=False)[0].title.startswith("15:00 Nowy Jork"),
-        "skrót": parse_hotkey("alt+space") == (["alt"], "space"),
-        "czcionki interfejsu": len(list(FONTS_DIR.glob("*.ttf"))) >= 6,
-        "certyfikaty do aktualizacji": Path(certifi.where()).is_file(),
+        "plugins loaded without errors": not manager.load_errors,
+        "at least 12 plugins": len(manager.plugins) >= 12,
+        "calculator": manager.search("calc 15% of 240", slow=False)[0].title == "36",
+        "units": manager.search("5 km to m", slow=False)[0].title == "5 km = 5000 m",
+        "time zones": manager.search("15:00 new york to pl", slow=False)[0].title.startswith("15:00 New York"),
+        "hotkey": parse_hotkey("alt+space") == (["alt"], "space"),
+        "interface fonts": len(list(FONTS_DIR.glob("*.ttf"))) >= 6,
+        "update certificates": Path(certifi.where()).is_file(),
+        "both languages": set(STRINGS) == {"en", "pl"} and set(STRINGS["en"]) == set(STRINGS["pl"]),
     }
     for name, ok in checks.items():
-        print(("OK   " if ok else "BŁĄD ") + name)
+        print(("OK    " if ok else "ERROR ") + name)
     for err in manager.load_errors:
         print(err)
-    print(f"Wtyczki ({len(manager.plugins)}):", ", ".join(p.name for p in manager.plugins))
+    print(f"Plugins ({len(manager.plugins)}):", ", ".join(p.name for p in manager.plugins))
     return 0 if all(checks.values()) else 1

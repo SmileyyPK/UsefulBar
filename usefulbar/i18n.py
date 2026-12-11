@@ -35,7 +35,7 @@ def has(key: str) -> bool:
     return key in STRINGS[DEFAULT_LANGUAGE]
 
 
-def t(key: str, **kwargs: Any) -> Any:
+def t(key: str, /, **kwargs: Any) -> Any:
     """Text for `key` in the current language (lists are returned as they are)."""
     value = STRINGS[_current].get(key, STRINGS[DEFAULT_LANGUAGE].get(key, key))
     if isinstance(value, str) and kwargs:

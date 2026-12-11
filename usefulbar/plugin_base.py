@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Callable, List, Optional
 
+from .i18n import Text, t
+
 if TYPE_CHECKING:  # pragma: no cover
     from .context import AppContext
 
@@ -59,9 +61,12 @@ class Plugin:
       examples    – przykładowe polecenia (pokazywane w pomocy),
       slow        – True, gdy wtyczka korzysta z internetu (uruchamiana w tle),
       fallback    – True, gdy wtyczka ma też reagować na zapytania bez słowa kluczowego.
+
+    Wbudowane wtyczki biorą nazwę, opis i przykłady z `i18n.py` (`Text("klucz")`),
+    więc zmieniają język od razu. Własne wtyczki mogą podać zwykłe napisy.
     """
 
-    name: str = "Wtyczka"
+    name: str = Text("plugin.default_name")
     description: str = ""
     keywords: List[str] = []
     examples: List[str] = []
@@ -93,7 +98,7 @@ class Plugin:
 
     def usage(self) -> List[Result]:
         return [
-            Result(title=ex, subtitle=f"Przykład – {self.name}", icon=self.icon,
+            Result(title=ex, subtitle=t("plugin.example", name=self.name), icon=self.icon,
                    complete_to=ex + " ", hide_after=False)
             for ex in self.examples
         ]

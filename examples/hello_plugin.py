@@ -1,7 +1,7 @@
-"""Przykładowa własna wtyczka.
+"""Example custom plugin.
 
-Skopiuj ten plik do folderu wtyczek (wpisz w UsefulBar: „wtyczki”),
-uruchom aplikację ponownie i wpisz: „rzymskie 2026”.
+Copy this file to the plugins folder (type "plugins" in UsefulBar),
+restart the app and type: "roman 2026".
 """
 from usefulbar.plugin_base import Plugin, Query, Result
 
@@ -19,14 +19,14 @@ def to_roman(n: int) -> str:
 
 
 class RomanPlugin(Plugin):
-    name = "Liczby rzymskie"
-    description = "zamienia liczbę na zapis rzymski"
-    keywords = ["rzymskie", "roman"]
-    examples = ["rzymskie 2026"]
+    name = "Roman numerals"
+    description = "turns a number into Roman numerals"
+    keywords = ["roman", "rzymskie"]
+    examples = ["roman 2026"]
     icon = "🏛️"
 
     def handle(self, query: Query):
         if not query.args.isdigit() or not 0 < int(query.args) < 4000:
-            return self.error("Podaj liczbę od 1 do 3999")
+            return self.error("Enter a number from 1 to 3999")
         roman = to_roman(int(query.args))
-        return [Result(title=roman, subtitle="Enter kopiuje", icon=self.icon, copy_text=roman)]
+        return [Result(title=roman, subtitle="Enter copies", icon=self.icon, copy_text=roman)]

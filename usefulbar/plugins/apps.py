@@ -9,6 +9,7 @@ import threading
 from typing import Dict, List
 
 from .. import platform_utils
+from ..i18n import Text, t
 from ..plugin_base import Plugin, Query, Result
 
 
@@ -30,10 +31,10 @@ def fuzzy_score(needle: str, name: str) -> float:
 
 
 class AppsPlugin(Plugin):
-    name = "Aplikacje"
-    description = "uruchamia zainstalowane programy"
-    keywords = ["app", "otworz", "otwórz", "uruchom"]
-    examples = ["app notes", "app spotify", "chrome"]
+    name = Text("apps.name")
+    description = Text("apps.desc")
+    keywords = ["app", "otworz", "otwórz", "uruchom", "open", "launch"]
+    examples = Text("apps.examples")
     icon = "🚀"
     fallback = True
 
@@ -56,16 +57,16 @@ class AppsPlugin(Plugin):
             return []
         scored = sorted(((fuzzy_score(needle, name), name, path)
                          for name, path in self.apps.items()), reverse=True)
-        return [Result(title=name, subtitle=f"Uruchom aplikację · {path}", icon=self.icon,
+        return [Result(title=name, subtitle=t("apps.launch_sub", path=path), icon=self.icon,
                        action=lambda p=path: self.ctx.open_path(p),
                        score=base_score + s / 100)
                 for s, name, path in scored[:limit] if s > 0]
 
     def handle(self, query: Query) -> List[Result]:
         if not query.args:
-            return [Result(title=f"Znam {len(self.apps)} aplikacji – wpisz nazwę",
+            return [Result(title=t("apps.count", count=len(self.apps)),
                            icon=self.icon, hide_after=False)]
-        return self._search(query.args, 10, 6) or self.error("Nie znaleziono takiej aplikacji")
+        return self._search(query.args, 10, 6) or self.error(t("apps.not_found"))
 
     def handle_fallback(self, query: Query) -> List[Result]:
         return self._search(query.raw, 5, 3)

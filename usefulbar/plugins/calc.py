@@ -11,6 +11,7 @@ import operator
 import re
 from typing import List, Union
 
+from ..i18n import Text, t
 from ..plugin_base import Plugin, Query, Result
 
 Number = Union[int, float]
@@ -35,9 +36,10 @@ _PERCENT_OF = re.compile(
     r"^\s*(-?[\d.]+)\s*(?:%|procent\w*)\s*(?:z|of|ze)\s+(.+)$", re.IGNORECASE)
 # "240 + 15%", "240 - 15 %"
 _PLUS_PERCENT = re.compile(r"^\s*(.+?)\s*([+-])\s*([\d.]+)\s*%\s*$")
-# "ile procent 30 z 120" / "30 z 120 w %"
+# "ile procent 30 z 120" / "30 z 120 w %" / "what percent 30 of 120"
 _WHAT_PERCENT = re.compile(
-    r"^\s*(?:ile\s+procent\s+)?([\d.]+)\s+z\s+([\d.]+)(?:\s+w\s*%)?\s*$", re.IGNORECASE)
+    r"^\s*(?:ile\s+procent\s+|what\s+percent\s+(?:is\s+)?)?([\d.]+)\s+(?:z|of)\s+([\d.]+)"
+    r"(?:\s+(?:w|in)\s*%)?\s*$", re.IGNORECASE)
 
 
 class CalcError(ValueError):
@@ -52,7 +54,7 @@ def _eval_node(node: ast.AST) -> Number:
     if isinstance(node, ast.BinOp) and type(node.op) in _BIN_OPS:
         left, right = _eval_node(node.left), _eval_node(node.right)
         if isinstance(node.op, ast.Pow) and abs(right) > 1000:
-            raise CalcError("Za duża potęga")
+            raise CalcError(t("calc.err.power"))
         return _BIN_OPS[type(node.op)](left, right)
     if isinstance(node, ast.UnaryOp) and type(node.op) in _UNARY_OPS:
         return _UNARY_OPS[type(node.op)](_eval_node(node.operand))
@@ -62,9 +64,9 @@ def _eval_node(node: ast.AST) -> Number:
             and node.func.id.lower() in _FUNCS and not node.keywords):
         args = [_eval_node(a) for a in node.args]
         if node.func.id.lower() in ("silnia", "fact") and args and args[0] > 500:
-            raise CalcError("Za duża silnia")
+            raise CalcError(t("calc.err.factorial"))
         return _FUNCS[node.func.id.lower()](*args)
-    raise CalcError("Nieobsługiwane wyrażenie")
+    raise CalcError(t("calc.err.unsupported"))
 
 
 def normalize(expr: str) -> str:
@@ -90,11 +92,11 @@ def evaluate(expr: str) -> Number:
     try:
         tree = ast.parse(normalize(expr), mode="eval")
     except SyntaxError as exc:
-        raise CalcError("Niepoprawne wyrażenie") from exc
+        raise CalcError(t("calc.err.invalid")) from exc
     try:
         return _eval_node(tree)
     except ZeroDivisionError as exc:
-        raise CalcError("Nie dziel przez zero 🙂") from exc
+        raise CalcError(t("calc.err.zero")) from exc
     except (OverflowError, ValueError, TypeError) as exc:
         raise CalcError(str(exc)) from exc
 
@@ -118,10 +120,10 @@ def looks_like_math(text: str) -> bool:
 
 
 class CalcPlugin(Plugin):
-    name = "Kalkulator"
-    description = "działania, procenty, funkcje"
+    name = Text("calc.name")
+    description = Text("calc.desc")
     keywords = ["calc", "=", "oblicz", "licz"]
-    examples = ["calc 15% z 240", "calc 240 + 23%", "calc 30 z 120", "calc sqrt(2)^2 + silnia(5)"]
+    examples = Text("calc.examples")
     icon = "🧮"
     fallback = True
 
@@ -130,11 +132,11 @@ class CalcPlugin(Plugin):
         if m and float(m.group(2)) != 0:
             pct = float(m.group(1)) / float(m.group(2)) * 100
             text = format_number(round(pct, 4)) + "%"
-            return [Result(title=text, subtitle=f"{m.group(1)} to {text} z {m.group(2)} · Enter kopiuje",
+            return [Result(title=text, subtitle=t("calc.percent_sub", part=m.group(1), pct=text, whole=m.group(2)),
                            icon=self.icon, copy_text=text, score=score)]
         value = evaluate(expr)
         text = format_number(value)
-        return [Result(title=text, subtitle=f"{expr} · Enter kopiuje wynik",
+        return [Result(title=text, subtitle=t("calc.result_sub", expr=expr),
                        icon=self.icon, copy_text=text, score=score)]
 
     def handle(self, query: Query) -> List[Result]:

@@ -14,6 +14,7 @@ import socket
 from typing import List
 
 from .. import platform_utils
+from ..i18n import Text, t
 from ..plugin_base import Plugin, Query, Result
 
 
@@ -28,10 +29,10 @@ def local_ip() -> str:
 
 
 class HelpPlugin(Plugin):
-    name = "Pomoc"
-    description = "lista wszystkich poleceń"
+    name = Text("help.name")
+    description = Text("help.desc")
     keywords = ["?", "pomoc", "help"]
-    examples = ["?", "pomoc pogoda"]
+    examples = Text("help.examples")
     icon = "❓"
 
     def handle(self, query: Query) -> List[Result]:
@@ -48,24 +49,24 @@ class HelpPlugin(Plugin):
             kws = ", ".join(plugin.keywords[:6]) + ("…" if len(plugin.keywords) > 6 else "")
             results.append(Result(
                 title=f"{plugin.name} – {plugin.description}",
-                subtitle=f"Polecenia: {kws} · np. „{example}” · Tab wstawia przykład",
+                subtitle=t("help.sub", keywords=kws, example=example),
                 icon=plugin.icon, complete_to=example + " ", hide_after=False))
         if needle and len(results) == 1:  # szczegóły jednej wtyczki
             plugin = next(p for p in manager.plugins
                           if needle in f"{p.name} {p.description} {' '.join(p.keywords)}".lower())
             results.extend(plugin.usage())
         for err in manager.load_errors[:3]:
-            results.append(Result(title="Błąd ładowania wtyczki", subtitle=err.splitlines()[0],
+            results.append(Result(title=t("help.load_error"), subtitle=err.splitlines()[0],
                                   icon="⚠️", hide_after=False))
         return results
 
 
 class SystemPlugin(Plugin):
-    name = "System"
-    description = "IP, blokada ekranu, ustawienia, wyjście"
+    name = Text("sys.name")
+    description = Text("sys.desc")
     keywords = ["ip", "zablokuj", "lock", "ustawienia", "settings", "wtyczki",
                 "plugins", "wyjdz", "wyjdź", "quit", "info"]
-    examples = ["ip", "zablokuj", "ustawienia", "wtyczki", "info"]
+    examples = Text("sys.examples")
     icon = "⚙️"
 
     def handle(self, query: Query) -> List[Result]:
@@ -73,28 +74,28 @@ class SystemPlugin(Plugin):
         ctx = self.ctx
         if kw == "ip":
             ip = local_ip()
-            return [Result(title=ip, subtitle=f"Lokalny adres IP ({socket.gethostname()}) · Enter kopiuje",
+            return [Result(title=ip, subtitle=t("sys.ip_sub", host=socket.gethostname()),
                            icon="🌐", copy_text=ip, score=10)]
         if kw in ("zablokuj", "lock"):
-            return [Result(title="Zablokuj ekran", icon="🔒",
+            return [Result(title=t("sys.lock"), icon="🔒",
                            action=platform_utils.lock_screen, score=10)]
         if kw in ("ustawienia", "settings"):
-            return [Result(title="Otwórz ustawienia (config.json)",
-                           subtitle="Po zmianie uruchom UsefulBar ponownie", icon=self.icon,
+            return [Result(title=t("sys.settings"),
+                           subtitle=t("sys.settings_sub"), icon=self.icon,
                            action=lambda: ctx.open_path(str(ctx.config.path)), score=10),
-                    Result(title="Otwórz folder danych", subtitle=str(ctx.data_dir), icon="📂",
+                    Result(title=t("sys.data_dir"), subtitle=str(ctx.data_dir), icon="📂",
                            action=lambda: ctx.open_path(str(ctx.data_dir)))]
         if kw in ("wtyczki", "plugins"):
             folder = ctx.data_dir / "plugins"
-            return [Result(title="Otwórz folder własnych wtyczek",
-                           subtitle=f"Wrzuć tu plik .py z klasą Plugin · {folder}",
+            return [Result(title=t("sys.plugins"),
+                           subtitle=t("sys.plugins_sub", folder=folder),
                            icon="🧩", action=lambda: ctx.open_path(str(folder)), score=10)]
         if kw in ("wyjdz", "wyjdź", "quit"):
-            return [Result(title="Zamknij UsefulBar", icon="👋", action=ctx.quit, score=10)]
+            return [Result(title=t("sys.quit"), icon="👋", action=ctx.quit, score=10)]
         if kw == "info":
             n = len(ctx.manager.plugins) if ctx.manager else 0
             return [Result(
                 title=f"UsefulBar · {platform_utils.platform_name()} · Python {platform.python_version()}",
-                subtitle=f"Załadowane wtyczki: {n} · skrót: {ctx.config.get('hotkey')}",
+                subtitle=t("sys.info_sub", n=n, hotkey=ctx.config.get("hotkey")),
                 icon="ℹ️", hide_after=False, score=10)]
         return []

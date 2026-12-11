@@ -7,43 +7,54 @@ from __future__ import annotations
 import re
 from typing import Dict, List, Optional, Tuple
 
+from ..i18n import Text, t
 from ..plugin_base import Plugin, Query, Result
 from .calc import format_number
 
-# jednostka -> (kategoria, ile jednostek bazowych)
+# jednostka -> (kategoria, ile jednostek bazowych); nazwy kategorii w i18n.py ("units.cat.<id>")
 UNITS: Dict[str, Tuple[str, float]] = {
     # długość (metr)
-    "mm": ("długość", 0.001), "cm": ("długość", 0.01), "dm": ("długość", 0.1),
-    "m": ("długość", 1), "km": ("długość", 1000), "in": ("długość", 0.0254),
-    "cal": ("długość", 0.0254), "cale": ("długość", 0.0254), "ft": ("długość", 0.3048),
-    "stopa": ("długość", 0.3048), "stopy": ("długość", 0.3048), "yd": ("długość", 0.9144),
-    "mi": ("długość", 1609.344), "mila": ("długość", 1609.344), "mile": ("długość", 1609.344),
-    "mil": ("długość", 1609.344), "nmi": ("długość", 1852),
+    "mm": ("length", 0.001), "cm": ("length", 0.01), "dm": ("length", 0.1),
+    "m": ("length", 1), "km": ("length", 1000), "in": ("length", 0.0254),
+    "cal": ("length", 0.0254), "cale": ("length", 0.0254), "ft": ("length", 0.3048),
+    "stopa": ("length", 0.3048), "stopy": ("length", 0.3048), "yd": ("length", 0.9144),
+    "mi": ("length", 1609.344), "mila": ("length", 1609.344), "mile": ("length", 1609.344),
+    "mil": ("length", 1609.344), "nmi": ("length", 1852),
     # masa (kilogram)
-    "mg": ("masa", 1e-6), "g": ("masa", 0.001), "dag": ("masa", 0.01), "kg": ("masa", 1),
-    "t": ("masa", 1000), "lb": ("masa", 0.45359237), "lbs": ("masa", 0.45359237),
-    "funt": ("masa", 0.45359237), "funty": ("masa", 0.45359237), "oz": ("masa", 0.028349523),
+    "mg": ("mass", 1e-6), "g": ("mass", 0.001), "dag": ("mass", 0.01), "kg": ("mass", 1),
+    "t": ("mass", 1000), "lb": ("mass", 0.45359237), "lbs": ("mass", 0.45359237),
+    "funt": ("mass", 0.45359237), "funty": ("mass", 0.45359237), "oz": ("mass", 0.028349523),
     # objętość (litr)
-    "ml": ("objętość", 0.001), "l": ("objętość", 1), "litr": ("objętość", 1),
-    "litry": ("objętość", 1), "gal": ("objętość", 3.785411784), "galon": ("objętość", 3.785411784),
-    "m3": ("objętość", 1000), "szklanka": ("objętość", 0.25), "szklanki": ("objętość", 0.25),
-    "łyżka": ("objętość", 0.015), "łyżki": ("objętość", 0.015),
+    "ml": ("volume", 0.001), "l": ("volume", 1), "litr": ("volume", 1),
+    "litry": ("volume", 1), "gal": ("volume", 3.785411784), "galon": ("volume", 3.785411784),
+    "m3": ("volume", 1000), "szklanka": ("volume", 0.25), "szklanki": ("volume", 0.25),
+    "łyżka": ("volume", 0.015), "łyżki": ("volume", 0.015),
     # dane (bajt)
-    "b": ("dane", 1), "kb": ("dane", 1e3), "mb": ("dane", 1e6), "gb": ("dane", 1e9),
-    "tb": ("dane", 1e12), "kib": ("dane", 1024), "mib": ("dane", 1024 ** 2),
-    "gib": ("dane", 1024 ** 3), "bit": ("dane", 1 / 8), "bity": ("dane", 1 / 8),
+    "b": ("data", 1), "kb": ("data", 1e3), "mb": ("data", 1e6), "gb": ("data", 1e9),
+    "tb": ("data", 1e12), "kib": ("data", 1024), "mib": ("data", 1024 ** 2),
+    "gib": ("data", 1024 ** 3), "bit": ("data", 1 / 8), "bity": ("data", 1 / 8),
     # czas (sekunda)
-    "s": ("czas", 1), "min": ("czas", 60), "h": ("czas", 3600), "doba": ("czas", 86400),
-    "dni": ("czas", 86400), "dzień": ("czas", 86400), "tydzień": ("czas", 604800),
-    "tygodnie": ("czas", 604800), "rok": ("czas", 31557600), "lata": ("czas", 31557600),
+    "s": ("time", 1), "min": ("time", 60), "h": ("time", 3600), "doba": ("time", 86400),
+    "dni": ("time", 86400), "dzień": ("time", 86400), "tydzień": ("time", 604800),
+    "tygodnie": ("time", 604800), "rok": ("time", 31557600), "lata": ("time", 31557600),
     # prędkość (m/s)
-    "m/s": ("prędkość", 1), "km/h": ("prędkość", 1 / 3.6), "mph": ("prędkość", 0.44704),
-    "węzły": ("prędkość", 0.514444), "kn": ("prędkość", 0.514444),
+    "m/s": ("speed", 1), "km/h": ("speed", 1 / 3.6), "mph": ("speed", 0.44704),
+    "węzły": ("speed", 0.514444), "kn": ("speed", 0.514444),
     # powierzchnia (m²)
-    "m2": ("powierzchnia", 1), "km2": ("powierzchnia", 1e6), "ha": ("powierzchnia", 1e4),
-    "ar": ("powierzchnia", 100), "a": ("powierzchnia", 100), "cm2": ("powierzchnia", 1e-4),
-    "akr": ("powierzchnia", 4046.8564224),
+    "m2": ("area", 1), "km2": ("area", 1e6), "ha": ("area", 1e4),
+    "ar": ("area", 100), "a": ("area", 100), "cm2": ("area", 1e-4),
+    "akr": ("area", 4046.8564224),
 }
+# angielskie nazwy jednostek
+UNITS.update({
+    "inch": UNITS["in"], "inches": UNITS["in"], "foot": UNITS["ft"], "feet": UNITS["ft"],
+    "miles": UNITS["mi"], "pound": UNITS["lb"], "pounds": UNITS["lb"],
+    "liter": UNITS["l"], "liters": UNITS["l"], "litre": UNITS["l"], "litres": UNITS["l"],
+    "cup": UNITS["szklanka"], "cups": UNITS["szklanki"], "tbsp": UNITS["łyżka"],
+    "day": UNITS["doba"], "days": UNITS["doba"], "week": UNITS["tydzień"],
+    "weeks": UNITS["tydzień"], "year": UNITS["rok"], "years": UNITS["rok"],
+    "knots": UNITS["kn"], "acre": UNITS["akr"], "acres": UNITS["akr"],
+})
 TEMPS = {"c": "°C", "°c": "°C", "f": "°F", "°f": "°F", "k": "K"}
 
 _PATTERN = re.compile(
@@ -71,16 +82,17 @@ def convert(text: str) -> Optional[Tuple[float, str, float, str]]:
     if src in UNITS and dst in UNITS:
         (cat_s, f_s), (cat_d, f_d) = UNITS[src], UNITS[dst]
         if cat_s != cat_d:
-            raise ValueError(f"Nie da się zamienić: {cat_s} → {cat_d}")
+            raise ValueError(t("units.err.mismatch", src=t(f"units.cat.{cat_s}"),
+                               dst=t(f"units.cat.{cat_d}")))
         return value, src, value * f_s / f_d, dst
     return None
 
 
 class UnitsPlugin(Plugin):
-    name = "Jednostki"
-    description = "długość, masa, temperatura, dane, czas…"
-    keywords = ["jedn", "unit", "przelicz"]
-    examples = ["przelicz 5 km na mile", "przelicz 100 f na c", "przelicz 3 szklanki na ml"]
+    name = Text("units.name")
+    description = Text("units.desc")
+    keywords = ["jedn", "unit", "przelicz", "convert"]
+    examples = Text("units.examples")
     icon = "📏"
     fallback = True
 
@@ -94,14 +106,13 @@ class UnitsPlugin(Plugin):
         value, src, out, dst = res
         text_out = format_number(round(out, 6))
         return [Result(title=f"{format_number(value)} {src} = {text_out} {dst}",
-                       subtitle="Enter kopiuje wynik", icon=self.icon,
+                       subtitle=t("units.sub"), icon=self.icon,
                        copy_text=text_out, score=score)]
 
     def handle(self, query: Query) -> List[Result]:
         if not query.args:
             return self.usage()
-        return self._results(query.args, 10) or self.error(
-            "Nie znam tych jednostek – spróbuj np. „5 km na mile”")
+        return self._results(query.args, 10) or self.error(t("units.err.unknown"))
 
     def handle_fallback(self, query: Query) -> List[Result]:
         try:

@@ -15,6 +15,8 @@ from __future__ import annotations
 import sys
 from typing import Callable, List, Optional, Tuple
 
+from .i18n import t
+
 MODIFIERS = {"alt", "option", "opt", "ctrl", "control", "shift", "cmd", "command", "win", "super", "meta"}
 
 
@@ -22,11 +24,11 @@ def parse_hotkey(text: str) -> Tuple[List[str], str]:
     """"Ctrl+Shift+K" -> (["ctrl", "shift"], "k")."""
     parts = [p.strip().lower() for p in text.replace(" ", "").split("+") if p.strip()]
     if not parts:
-        raise ValueError("Pusty skrót klawiszowy")
+        raise ValueError(t("hotkey.err.empty"))
     mods = []
     for p in parts[:-1]:
         if p not in MODIFIERS:
-            raise ValueError(f"Nieznany modyfikator: {p}")
+            raise ValueError(t("hotkey.err.modifier", key=p))
         mods.append({"option": "alt", "opt": "alt", "control": "ctrl", "command": "cmd",
                      "win": "cmd", "super": "cmd", "meta": "cmd"}.get(p, p))
     return mods, parts[-1]
@@ -88,7 +90,7 @@ class CarbonBackend(HotkeyBackend):
 
         mods, key = parse_hotkey(hotkey)
         if key not in _MAC_KEYCODES:
-            raise ValueError(f"Nieobsługiwany klawisz na macOS: {key}")
+            raise ValueError(t("hotkey.err.mac_key", key=key))
         modifiers = 0
         for m in mods:
             modifiers |= _MAC_MODS[m]
@@ -115,7 +117,7 @@ class CarbonBackend(HotkeyBackend):
             try:
                 callback()
             except Exception as exc:  # pragma: no cover
-                print("Błąd obsługi skrótu:", exc, file=sys.stderr)
+                print(t("hotkey.err.callback"), exc, file=sys.stderr)
             return 0
 
         # Referencje muszą żyć – inaczej garbage collector usunie callback.
@@ -127,13 +129,13 @@ class CarbonBackend(HotkeyBackend):
         err = carbon.InstallEventHandler(target, self._handler, 1, byref(self._spec), None,
                                          byref(self._handler_ref))
         if err:
-            raise OSError(f"InstallEventHandler zwrócił błąd {err}")
+            raise OSError(t("hotkey.err.install", err=err))
         self._hotkey_ref = c_void_p()
         err = carbon.RegisterEventHotKey(_MAC_KEYCODES[key], modifiers,
                                          EventHotKeyID(_fourcc("UBar"), 1), target, 0,
                                          byref(self._hotkey_ref))
         if err:
-            raise OSError(f"Skrót {hotkey} jest zajęty przez inną aplikację (błąd {err})")
+            raise OSError(t("hotkey.err.taken", hotkey=hotkey, err=err))
 
     def unregister(self) -> None:
         try:

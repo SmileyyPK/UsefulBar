@@ -22,61 +22,76 @@ except ImportError:  # pragma: no cover - Python < 3.9
     class ZoneInfoNotFoundError(Exception):  # type: ignore
         pass
 
+from ..i18n import Text, get_language, t
 from ..plugin_base import Plugin, Query, Result
 
-DAYS = ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"]
-
-# nazwa wpisywana przez użytkownika -> (nazwa wyświetlana, strefa IANA)
+# nazwy wpisywane przez użytkownika -> (nazwa po polsku, nazwa po angielsku, strefa IANA)
 _CITIES = {
-    ("pl", "polska", "polsce", "polski", "warszawa", "warszawie", "kraków", "krakow"):
-        ("Polska", "Europe/Warsaw"),
-    ("tokio", "tokyo", "japonia", "japan", "jp"): ("Tokio", "Asia/Tokyo"),
-    ("nowy jork", "new york", "nyc", "ny", "nowym jorku"): ("Nowy Jork", "America/New_York"),
+    ("pl", "polska", "polsce", "polski", "warszawa", "warszawie", "kraków", "krakow",
+     "poland", "warsaw"):
+        ("Polska", "Poland", "Europe/Warsaw"),
+    ("tokio", "tokyo", "japonia", "japan", "jp"): ("Tokio", "Tokyo", "Asia/Tokyo"),
+    ("nowy jork", "new york", "nyc", "ny", "nowym jorku"): ("Nowy Jork", "New York", "America/New_York"),
     ("los angeles", "la", "kalifornia", "san francisco", "sf"):
-        ("Los Angeles", "America/Los_Angeles"),
-    ("chicago",): ("Chicago", "America/Chicago"),
-    ("denver",): ("Denver", "America/Denver"),
-    ("toronto",): ("Toronto", "America/Toronto"),
-    ("vancouver",): ("Vancouver", "America/Vancouver"),
-    ("meksyk", "mexico", "mexico city"): ("Meksyk", "America/Mexico_City"),
-    ("sao paulo", "são paulo", "brazylia", "brazil"): ("São Paulo", "America/Sao_Paulo"),
-    ("buenos aires", "argentyna"): ("Buenos Aires", "America/Argentina/Buenos_Aires"),
-    ("londyn", "london", "uk", "anglia", "wielka brytania"): ("Londyn", "Europe/London"),
-    ("dublin", "irlandia"): ("Dublin", "Europe/Dublin"),
-    ("lizbona", "lisbon", "portugalia"): ("Lizbona", "Europe/Lisbon"),
-    ("paryż", "paryz", "paris", "francja"): ("Paryż", "Europe/Paris"),
-    ("berlin", "niemcy", "de"): ("Berlin", "Europe/Berlin"),
-    ("madryt", "madrid", "hiszpania"): ("Madryt", "Europe/Madrid"),
-    ("rzym", "rome", "włochy", "wlochy"): ("Rzym", "Europe/Rome"),
-    ("amsterdam", "holandia"): ("Amsterdam", "Europe/Amsterdam"),
-    ("praga", "prague", "czechy"): ("Praga", "Europe/Prague"),
-    ("wiedeń", "wieden", "vienna", "austria"): ("Wiedeń", "Europe/Vienna"),
-    ("sztokholm", "stockholm", "szwecja"): ("Sztokholm", "Europe/Stockholm"),
-    ("oslo", "norwegia"): ("Oslo", "Europe/Oslo"),
-    ("helsinki", "finlandia"): ("Helsinki", "Europe/Helsinki"),
-    ("ateny", "athens", "grecja"): ("Ateny", "Europe/Athens"),
-    ("kijów", "kijow", "kyiv", "kiev", "ukraina"): ("Kijów", "Europe/Kyiv"),
-    ("wilno", "vilnius", "litwa"): ("Wilno", "Europe/Vilnius"),
-    ("stambuł", "stambul", "istanbul", "turcja"): ("Stambuł", "Europe/Istanbul"),
-    ("moskwa", "moscow", "rosja"): ("Moskwa", "Europe/Moscow"),
-    ("dubaj", "dubai", "zea"): ("Dubaj", "Asia/Dubai"),
-    ("kair", "cairo", "egipt"): ("Kair", "Africa/Cairo"),
-    ("johannesburg", "rpa"): ("Johannesburg", "Africa/Johannesburg"),
-    ("delhi", "new delhi", "indie", "india", "mumbaj", "mumbai"): ("Delhi", "Asia/Kolkata"),
-    ("bangkok", "tajlandia"): ("Bangkok", "Asia/Bangkok"),
-    ("singapur", "singapore"): ("Singapur", "Asia/Singapore"),
-    ("hongkong", "hong kong"): ("Hongkong", "Asia/Hong_Kong"),
-    ("pekin", "beijing", "szanghaj", "shanghai", "chiny", "china"): ("Pekin", "Asia/Shanghai"),
-    ("seul", "seoul", "korea"): ("Seul", "Asia/Seoul"),
-    ("sydney", "australia"): ("Sydney", "Australia/Sydney"),
-    ("melbourne",): ("Melbourne", "Australia/Melbourne"),
-    ("auckland", "nowa zelandia"): ("Auckland", "Pacific/Auckland"),
-    ("honolulu", "hawaje"): ("Honolulu", "Pacific/Honolulu"),
-    ("utc", "gmt"): ("UTC", "UTC"),
+        ("Los Angeles", "Los Angeles", "America/Los_Angeles"),
+    ("chicago",): ("Chicago", "Chicago", "America/Chicago"),
+    ("denver",): ("Denver", "Denver", "America/Denver"),
+    ("toronto",): ("Toronto", "Toronto", "America/Toronto"),
+    ("vancouver",): ("Vancouver", "Vancouver", "America/Vancouver"),
+    ("meksyk", "mexico", "mexico city"): ("Meksyk", "Mexico City", "America/Mexico_City"),
+    ("sao paulo", "são paulo", "brazylia", "brazil"): ("São Paulo", "São Paulo", "America/Sao_Paulo"),
+    ("buenos aires", "argentyna"): ("Buenos Aires", "Buenos Aires", "America/Argentina/Buenos_Aires"),
+    ("londyn", "london", "uk", "anglia", "wielka brytania"): ("Londyn", "London", "Europe/London"),
+    ("dublin", "irlandia"): ("Dublin", "Dublin", "Europe/Dublin"),
+    ("lizbona", "lisbon", "portugalia"): ("Lizbona", "Lisbon", "Europe/Lisbon"),
+    ("paryż", "paryz", "paris", "francja"): ("Paryż", "Paris", "Europe/Paris"),
+    ("berlin", "niemcy", "de"): ("Berlin", "Berlin", "Europe/Berlin"),
+    ("madryt", "madrid", "hiszpania"): ("Madryt", "Madrid", "Europe/Madrid"),
+    ("rzym", "rome", "włochy", "wlochy"): ("Rzym", "Rome", "Europe/Rome"),
+    ("amsterdam", "holandia"): ("Amsterdam", "Amsterdam", "Europe/Amsterdam"),
+    ("praga", "prague", "czechy"): ("Praga", "Prague", "Europe/Prague"),
+    ("wiedeń", "wieden", "vienna", "austria"): ("Wiedeń", "Vienna", "Europe/Vienna"),
+    ("sztokholm", "stockholm", "szwecja"): ("Sztokholm", "Stockholm", "Europe/Stockholm"),
+    ("oslo", "norwegia"): ("Oslo", "Oslo", "Europe/Oslo"),
+    ("helsinki", "finlandia"): ("Helsinki", "Helsinki", "Europe/Helsinki"),
+    ("ateny", "athens", "grecja"): ("Ateny", "Athens", "Europe/Athens"),
+    ("kijów", "kijow", "kyiv", "kiev", "ukraina"): ("Kijów", "Kyiv", "Europe/Kyiv"),
+    ("wilno", "vilnius", "litwa"): ("Wilno", "Vilnius", "Europe/Vilnius"),
+    ("stambuł", "stambul", "istanbul", "turcja"): ("Stambuł", "Istanbul", "Europe/Istanbul"),
+    ("moskwa", "moscow", "rosja"): ("Moskwa", "Moscow", "Europe/Moscow"),
+    ("dubaj", "dubai", "zea"): ("Dubaj", "Dubai", "Asia/Dubai"),
+    ("kair", "cairo", "egipt"): ("Kair", "Cairo", "Africa/Cairo"),
+    ("johannesburg", "rpa"): ("Johannesburg", "Johannesburg", "Africa/Johannesburg"),
+    ("delhi", "new delhi", "indie", "india", "mumbaj", "mumbai"): ("Delhi", "Delhi", "Asia/Kolkata"),
+    ("bangkok", "tajlandia"): ("Bangkok", "Bangkok", "Asia/Bangkok"),
+    ("singapur", "singapore"): ("Singapur", "Singapore", "Asia/Singapore"),
+    ("hongkong", "hong kong"): ("Hongkong", "Hong Kong", "Asia/Hong_Kong"),
+    ("pekin", "beijing", "szanghaj", "shanghai", "chiny", "china"): ("Pekin", "Beijing", "Asia/Shanghai"),
+    ("seul", "seoul", "korea"): ("Seul", "Seoul", "Asia/Seoul"),
+    ("sydney", "australia"): ("Sydney", "Sydney", "Australia/Sydney"),
+    ("melbourne",): ("Melbourne", "Melbourne", "Australia/Melbourne"),
+    ("auckland", "nowa zelandia"): ("Auckland", "Auckland", "Pacific/Auckland"),
+    ("honolulu", "hawaje"): ("Honolulu", "Honolulu", "Pacific/Honolulu"),
+    ("utc", "gmt"): ("UTC", "UTC", "UTC"),
 }
-CITIES = {alias: target for aliases, target in _CITIES.items() for alias in aliases}
+_NAMES = {iana: (pl, en) for pl, en, iana in _CITIES.values()}
 
-OVERVIEW = ["Polska", "Londyn", "Nowy Jork", "Los Angeles", "Tokio", "Sydney"]
+
+def city_name(iana: str) -> str:
+    """Nazwa miasta w języku interfejsu ("Nowy Jork" / "New York")."""
+    pl, en = _NAMES[iana]
+    return pl if get_language() == "pl" else en
+
+
+CITIES = {alias: iana for aliases, (_, _, iana) in _CITIES.items() for alias in aliases}
+
+# strefy pokazywane po samym "czas" / "time"
+OVERVIEW = ["Europe/Warsaw", "Europe/London", "America/New_York", "America/Los_Angeles",
+            "Asia/Tokyo", "Australia/Sydney"]
+
+
+def weekday(d) -> str:
+    return t("dates.weekdays")[d.weekday()]
 
 _TIME = re.compile(
     r"^\s*(?P<h>\d{1,2})(?:[:.](?P<m>\d{2}))?\s*(?P<ampm>am|pm)?"
@@ -92,7 +107,7 @@ def find_zone(name: str) -> Optional[Tuple[str, str]]:
     """Zwraca (nazwa wyświetlana, strefa IANA) albo None."""
     key = " ".join(name.lower().split())
     if key in CITIES:
-        return CITIES[key]
+        return city_name(CITIES[key]), CITIES[key]
     if "/" in name and ZoneInfo is not None:  # np. Europe/Warsaw
         try:
             ZoneInfo(name.strip())
@@ -104,20 +119,20 @@ def find_zone(name: str) -> Optional[Tuple[str, str]]:
 
 def zone(iana: str) -> tzinfo:
     if ZoneInfo is None:
-        raise ZoneError("Strefy czasowe wymagają Pythona 3.9+")
+        raise ZoneError(t("wt.err.python"))
     try:
         return ZoneInfo(iana)
     except ZoneInfoNotFoundError as exc:
-        raise ZoneError(f"Brak danych strefy {iana} (zainstaluj pakiet tzdata)") from exc
+        raise ZoneError(t("wt.err.tzdata", iana=iana)) from exc
 
 
 def offset_text(hours: float) -> str:
     if hours == 0:
-        return "ta sama godzina co u Ciebie"
+        return t("wt.same")
     sign = "+" if hours > 0 else "−"
     value = abs(hours)
-    num = str(int(value)) if value.is_integer() else f"{value:g}".replace(".", ",")
-    return f"{sign}{num} h względem Ciebie"
+    num = str(int(value)) if value.is_integer() else f"{value:g}".replace(".", t("num.decimal"))
+    return t("wt.offset", sign=sign, num=num)
 
 
 def parse_conversion(text: str) -> Optional[Tuple[int, int, Tuple[str, str], Optional[Tuple[str, str]]]]:
@@ -154,14 +169,14 @@ def convert(hour: int, minute: int, src_iana: str, dst_tz: tzinfo,
 
 def day_shift(src: datetime, dst: datetime) -> str:
     diff = (dst.date() - src.date()).days
-    return {1: " (następnego dnia)", -1: " (poprzedniego dnia)"}.get(diff, "")
+    return {1: t("wt.next_day"), -1: t("wt.prev_day")}.get(diff, "")
 
 
 class WorldTimePlugin(Plugin):
-    name = "Strefy czasowe"
-    description = "godzina na świecie i przeliczanie stref"
-    keywords = ["czas", "strefa", "godzina", "time"]
-    examples = ["czas tokio", "15:00 nowy jork na pl", "czas 9:30 pl na tokio"]
+    name = Text("wt.name")
+    description = Text("wt.desc")
+    keywords = ["czas", "strefa", "godzina", "time", "zone"]
+    examples = Text("wt.examples")
     icon = "🕒"
     fallback = True
 
@@ -172,7 +187,7 @@ class WorldTimePlugin(Plugin):
     def _local(self) -> Tuple[str, tzinfo]:
         local = self.now().tzinfo
         assert local is not None
-        return "u Ciebie", local
+        return t("wt.local"), local
 
     def _offset_hours(self, tz: tzinfo) -> float:
         now = self.now()
@@ -180,11 +195,11 @@ class WorldTimePlugin(Plugin):
                 - (now.utcoffset() or timedelta())).total_seconds() / 3600
 
     def _city_now(self, label: str, iana: str, score: float) -> Result:
-        t = self.now().astimezone(zone(iana))
-        hm = t.strftime("%H:%M")
-        return Result(title=f"{label}: {hm} ({DAYS[t.weekday()]})",
-                      subtitle=f"{offset_text(self._offset_hours(zone(iana)))}"
-                               f" · {iana} · Enter kopiuje godzinę",
+        when = self.now().astimezone(zone(iana))
+        hm = when.strftime("%H:%M")
+        return Result(title=f"{label}: {hm} ({weekday(when)})",
+                      subtitle=t("wt.city_sub", offset=offset_text(self._offset_hours(zone(iana))),
+                                 iana=iana),
                       icon=self.icon, copy_text=hm, score=score)
 
     def _conversion(self, parsed, score: float) -> List[Result]:
@@ -197,16 +212,15 @@ class WorldTimePlugin(Plugin):
         hm = out.strftime("%H:%M")
         return [Result(
             title=f"{src_dt:%H:%M} {src_name} = {hm} {where}{day_shift(src_dt, out)}",
-            subtitle=f"{DAYS[out.weekday()]} · Enter kopiuje godzinę",
+            subtitle=t("wt.conv_sub", weekday=weekday(out)),
             icon=self.icon, copy_text=hm, score=score)]
 
     def handle(self, query: Query) -> List[Result]:
         args = query.args.strip()
         try:
             if not args:
-                labels = {v[0]: v[1] for v in CITIES.values()}
-                return [self._city_now(name, labels[name], 10 - i)
-                        for i, name in enumerate(OVERVIEW)]
+                return [self._city_now(city_name(iana), iana, 10 - i)
+                        for i, iana in enumerate(OVERVIEW)]
             parsed = parse_conversion(args)
             if parsed:
                 return self._conversion(parsed, 10)
@@ -215,7 +229,7 @@ class WorldTimePlugin(Plugin):
                 return [self._city_now(found[0], found[1], 10)]
         except ZoneError as exc:
             return self.error(str(exc))
-        return self.error("Nie znam tego miejsca – spróbuj np. „czas tokio”")
+        return self.error(t("wt.err.unknown"))
 
     def handle_fallback(self, query: Query) -> List[Result]:
         try:
