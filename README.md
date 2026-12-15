@@ -41,7 +41,7 @@
 
 Open the bar with **Alt+Space** on Windows or **⌥ Option+Space** on a Mac. Every command is a separate
 **plugin**, so new ones can be added endlessly. UsefulBar tells you about a new version itself: with a
-notification and a **Download new version** item in the tray menu. The interface is in **English** by default;
+notification and an **Update to … now** item in the tray menu that installs it and restarts the app. The interface is in **English** by default;
 **Polish** is one click away in the tray menu.
 
 ## Contents
@@ -275,6 +275,7 @@ usefulbar/
 ├── context.py         // API for plugins (clipboard, internet, timers)
 ├── config.py          // JSON settings
 ├── updates.py         // update check (GitHub Releases)
+├── selfupdate.py      // one-click update: verified download, swap after quitting, restart
 ├── autostart.py       // launch at login: LaunchAgent (macOS), Run key (Windows)
 ├── plugins/           // built-in plugins (every file loads automatically)
 └── assets/fonts/      // Space Grotesk and JetBrains Mono (OFL license)
