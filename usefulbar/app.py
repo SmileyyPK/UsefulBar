@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (QApplication, QFrame, QGraphicsDropShadowEffect,
                                QStyledItemDelegate, QStyleOptionViewItem, QSystemTrayIcon,
                                QVBoxLayout, QWidget)
 
-from . import APP_NAME, REPO, __version__, autostart, i18n, platform_utils, updates
+from . import APP_NAME, REPO, __version__, autostart, i18n, platform_utils, selfupdate, updates
 from .config import Config
 from .context import AppContext
 from .hotkey import create_hotkey
@@ -714,6 +714,7 @@ UPDATE_EVERY_MS = 24 * 60 * 60 * 1000  # UsefulBar działa w tle całymi dniami 
 class UsefulBarApp(QObject):
     hotkey_pressed = Signal()
     update_checked = Signal(object, object, bool)  # (Release | None, błąd | None, ręcznie?) z wątku w tle
+    self_update = Signal(str, str)  # "status" / "failed" / "quit", tekst (z wątku aktualizacji)
 
     def __init__(self, qapp: QApplication, config: Config) -> None:
         super().__init__()
@@ -727,6 +728,9 @@ class UsefulBarApp(QObject):
         self._alerts: List[QMessageBox] = []  # otwarte okienka „Czas minął!” (bez referencji Qt by je usunął)
         self.update_release: Optional[updates.Release] = None
         self._update_announced = ""
+        self._update_busy = ""
+        selfupdate.language = i18n.get_language
+        self.self_update.connect(self._on_self_update)
 
         self.hotkey = None
         self.hotkey_label = ""
@@ -876,8 +880,10 @@ class UsefulBarApp(QObject):
             self.notify("UsefulBar", error or t("update.latest", version=__version__))
 
     def _refresh_update_action(self) -> None:
-        if self.update_release:
-            self.update_action.setText(t("tray.update_download", version=self.update_release.version))
+        if self._update_busy:
+            self.update_action.setText(self._update_busy)
+        elif self.update_release:
+            self.update_action.setText(selfupdate.t("install_version", version=self.update_release.version))
         else:
             self.update_action.setText(t("tray.update_check", version=__version__))
 
@@ -893,7 +899,19 @@ class UsefulBarApp(QObject):
             self._download_update()
 
     def _download_update(self) -> None:
-        self.context.open_url(self.update_release.download_url)
+        """Pobiera nową wersję, podmienia aplikację i uruchamia ją ponownie (bez możliwości: przeglądarka)."""
+        emit = self.self_update.emit
+        selfupdate.update_or_open(self.update_release, self.context.open_url, lambda text: emit("status", text),
+                                  lambda: emit("quit", ""), on_failed=lambda text: emit("failed", text))
+
+    def _on_self_update(self, kind: str, text: str) -> None:
+        if kind == "quit":
+            self.quit()
+            return
+        self._update_busy = "" if kind == "failed" else text
+        if kind == "failed":
+            self.notify("UsefulBar", text)
+        self._refresh_update_action()
 
     # --- powiadomienia -------------------------------------------------------
     def notify(self, title: str, message: str, alert: bool = False) -> None:
